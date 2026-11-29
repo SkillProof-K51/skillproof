@@ -18,8 +18,8 @@ export default function ProjectVerifiedScreen() {
     <Screen aboveTabBar={false} footer={<View style={styles.footer}><Button label="See sample rating" block onPress={() => router.push({ pathname: "/projects/rating/[id]", params: { id } })} /></View>}>
       <View style={styles.content}>
         <Card style={styles.celebration}>
-          <SkillBadge skill="React" status="verified" from="practised" size={BADGE_SIZE} />
-          <Text variant="title" align="center">React, verified!</Text>
+          <SkillBadge skill={journey.verifiedSkill} status="verified" from="practised" size={BADGE_SIZE} />
+          <Text variant="title" align="center">{journey.verifiedSkill}, verified!</Text>
           <Text variant="small" color="secondary" align="center">{journey.mentor} rated your café project 4 out of 5. This is a sample result and did not update your passport.</Text>
         </Card>
       </View>

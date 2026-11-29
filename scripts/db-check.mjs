@@ -344,14 +344,21 @@ const OTHER_PROJECT = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const APPLICATION = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 await signUp(AINA, "aina.m4@example.com", { full_name: "Aina Sofea", role: "student" });
 await db.query(`insert into public.student_skills (student_id, skill_id, status) values ($1, 'git', 'practised')`, [AINA]);
-await expect("a mentor creates an open project with a valid required skill", () =>
-  q(MENTOR, `insert into public.micro_projects (id, owner_id, title, summary, required_skill_ids, status) values ($1, $2, 'Git starter', 'A short Git project', array['git'], 'open')`, [PROJECT, MENTOR]), "affected:1");
+await expect("a mentor creates an open project", () =>
+  q(MENTOR, `insert into public.micro_projects (id, owner_id, title, summary, status) values ($1, $2, 'Git starter', 'A short Git project', 'open')`, [PROJECT, MENTOR]), "affected:1");
+await expect("the mentor adds a required skill", () =>
+  q(MENTOR, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'git')`, [PROJECT]), "affected:1");
 await expect("unknown required skill is refused", () =>
-  q(MENTOR, `insert into public.micro_projects (owner_id, title, summary, required_skill_ids) values ($1, 'Bad skill', 'Invalid reference', array['unknown_skill'])`, [MENTOR]), "refused:23503");
+  q(MENTOR, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'unknown_skill')`, [PROJECT]), "refused:23503");
+await expect("another mentor cannot add skills to the project", () =>
+  q(MENTOR2, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'react')`, [PROJECT]), "refused:42501");
 await q(MENTOR, `insert into public.micro_projects (id, owner_id, title, summary, status) values ($1, $2, 'Draft project', 'Not listed to students', 'draft')`, [DRAFT_PROJECT, MENTOR]);
-await q(MENTOR, `insert into public.micro_projects (id, owner_id, title, summary, required_skill_ids, status) values ($1, $2, 'React project', 'Needs more practice', array['react'], 'open')`, [LOCKED_PROJECT, MENTOR]);
-await q(MENTOR2, `insert into public.micro_projects (id, owner_id, title, summary, required_skill_ids, status) values ($1, $2, 'Other mentor project', 'Owned by another mentor', array['git'], 'open')`, [OTHER_PROJECT, MENTOR2]);
+await q(MENTOR, `insert into public.micro_projects (id, owner_id, title, summary, status) values ($1, $2, 'React project', 'Needs more practice', 'open')`, [LOCKED_PROJECT, MENTOR]);
+await q(MENTOR, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'react')`, [LOCKED_PROJECT]);
+await q(MENTOR2, `insert into public.micro_projects (id, owner_id, title, summary, status) values ($1, $2, 'Other mentor project', 'Owned by another mentor', 'open')`, [OTHER_PROJECT, MENTOR2]);
+await q(MENTOR2, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'git')`, [OTHER_PROJECT]);
 await expect("a student sees open projects only", () => q(AINA, `select id from public.micro_projects`), "rows:3");
+await expect("a student reads an open project's skills", () => q(AINA, `select skill_id from public.micro_project_skills where project_id = $1`, [LOCKED_PROJECT]), "rows:1");
 await expect("the mentor manages their own projects only", () => q(MENTOR, `select id from public.micro_projects`), "rows:3");
 await expect("another mentor cannot see the first mentor's projects", () => q(MENTOR2, `select id from public.micro_projects where id = $1`, [PROJECT]), "rows:0");
 await expect("a student cannot manage a project", () => q(AINA, `update public.micro_projects set status = 'closed' where id = $1`, [PROJECT]), "affected:0");
@@ -364,6 +371,7 @@ await expect("a student cannot apply to a draft project", () =>
 await expect("a student reads their own application", () => q(AINA, `select id from public.applications`), "rows:1");
 await expect("a student sees only their own applications", () => q(HARIZ, `select id from public.applications`), "rows:0");
 await expect("the owning mentor sees applications to their projects", () => q(MENTOR, `select id from public.applications`), "rows:1");
+await expect("a skill a project needs cannot be deleted", () => q(ADMIN, `delete from public.skills where id = 'react'`), "refused:23001");
 await expect("the company sees projects prepared by its own mentors", () => q(CO, `select id from public.micro_projects`), "rows:3");
 await expect("a company cannot see another company's projects", () => q(CO2, `select id from public.micro_projects`), "rows:1");
 await expect("the company can track applications to its mentors' projects", () => q(CO, `select id from public.applications`), "rows:1");

@@ -7,7 +7,6 @@ import { Button, Card, Checkbox, EmptyState, Hero, Screen, Text, TextField, TopB
 import { getProject } from "../../../lib/projects";
 import { getProjectJourney, recordDemoProjectStep, wordCount } from "../../../lib/project-journey";
 
-const CHECK_ITEMS = ["Works on a phone and a laptop", "Clean, readable components", "The booking form checks its fields", "This is my own work"];
 const MAX_REFLECTION_WORDS = 150;
 
 /** Demo-only hand-in form; no artifact is uploaded or stored. */
@@ -17,9 +16,9 @@ export default function ProjectHandInScreen() {
   const { id = "" } = useLocalSearchParams<{ id: string }>();
   const project = getProject(id);
   const journey = getProjectJourney(id);
-  const [link, setLink] = useState("https://aina-sofea.github.io/cafe-sinar");
-  const [reflection, setReflection] = useState("I built the café's page in React with a menu, opening hours and a booking form. The hardest part was the form: it now checks the date, time and number of people before it sends. I tested it on my phone and laptop.");
-  const [checks, setChecks] = useState(CHECK_ITEMS.map(() => true));
+  const [link, setLink] = useState(journey?.handIn.link ?? "");
+  const [reflection, setReflection] = useState(journey?.handIn.reflection ?? "");
+  const [checks, setChecks] = useState(journey?.handIn.checklist.map(() => true) ?? []);
   const reflectionWords = wordCount(reflection);
   const back = () => router.back();
 
@@ -36,16 +35,16 @@ export default function ProjectHandInScreen() {
 
   return (
     <Screen aboveTabBar={false} footer={<View style={styles.footer}><Button label="Hand in for review" block onPress={submit} /></View>}>
-      <Hero><TopBar title="Hand in" subtitle={`${project.title} · due Fri 13 Nov`} onBack={back} /></Hero>
+      <Hero><TopBar title="Hand in" subtitle={`${project.title} · ${journey.handIn.dueLabel}`} onBack={back} /></Hero>
       <View style={styles.content}>
         <Card style={styles.card}>
           <Text variant="label">Link to your work</Text>
           <TextField label="Live link or repository" value={link} onChangeText={setLink} autoCapitalize="none" keyboardType="url" helper="A live site or a public GitHub repo" />
-          <TextField label="Reflection" value={reflection} onChangeText={setReflection} multiline numberOfLines={6} helper={`${reflectionWords} of ${MAX_REFLECTION_WORDS} words · what you built, what was hard, what you&apos;d change`} />
+          <TextField label="Reflection" value={reflection} onChangeText={setReflection} multiline numberOfLines={6} helper={`${reflectionWords} of ${MAX_REFLECTION_WORDS} words · what you built, what was hard, what you'd change`} />
         </Card>
         <Card style={styles.card}>
           <Text variant="label">Before you hand in</Text>
-          {CHECK_ITEMS.map((label, index) => <Checkbox key={label} checked={checks[index]} onChange={(checked) => setChecks((current) => current.map((item, itemIndex) => itemIndex === index ? checked : item))} label={label} />)}
+          {journey.handIn.checklist.map((label, index) => <Checkbox key={label} checked={checks[index]} onChange={(checked) => setChecks((current) => current.map((item, itemIndex) => itemIndex === index ? checked : item))} label={label} />)}
         </Card>
         <Text variant="caption" color="secondary">TEST MODE: this hand-in is not uploaded, saved, or reviewed by AI.</Text>
       </View>

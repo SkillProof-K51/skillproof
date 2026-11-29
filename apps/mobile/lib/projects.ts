@@ -1,4 +1,4 @@
-import { demoProjects, type Project } from "./demo/projects";
+import { demoAppliedProjectCard, demoCompletedProjectCard, demoProjects, type Project } from "./demo/projects";
 import { isTestMode } from "./testMode";
 
 /** Returns sample projects in TEST MODE; live project queries will be added after schema review. */
@@ -9,6 +9,12 @@ export function getProjects(): Project[] | null {
 /** One project for its detail route, or null when it isn't available. */
 export function getProject(projectId: string): Project | null {
   return getProjects()?.find((project) => project.id === projectId) ?? null;
+}
+
+/** Sample Applied / Done cards for the project tab, only in TEST MODE. */
+export function getProjectTabExample(tab: "applied" | "done") {
+  if (!isTestMode) return null;
+  return tab === "applied" ? demoAppliedProjectCard : demoCompletedProjectCard;
 }
 
 /** The demo Apply action is explicit: it never records an application or claims that it did. */

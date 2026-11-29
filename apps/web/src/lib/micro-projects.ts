@@ -20,19 +20,10 @@ type ProjectRow = {
   owner_id: string;
   title: string;
   summary: string;
-  required_skill_ids: string[];
+  micro_project_skills: { skills: { name: string } }[];
   status: MicroProjectStatus;
 };
 type ApplicationRow = { project_id: string };
-
-const skillLabels: Record<string, string> = {
-  html_css: "HTML & CSS",
-  javascript: "JavaScript",
-  testing: "Testing",
-  communication: "Communication",
-  sql: "SQL",
-  data_visualisation: "Data visualisation",
-};
 
 async function getProjects(ownerIds: string[]): Promise<MicroProject[]> {
   if (isTestMode) {
@@ -45,7 +36,7 @@ async function getProjects(ownerIds: string[]): Promise<MicroProject[]> {
   const client = await createClient();
   const { data, error } = await client
     .from("micro_projects")
-    .select("id, owner_id, title, summary, required_skill_ids, status")
+    .select("id, owner_id, title, summary, status, micro_project_skills (skills (name))")
     .in("owner_id", ownerIds)
     .order("created_at", { ascending: false })
     .overrideTypes<ProjectRow[], { merge: false }>();
@@ -64,7 +55,7 @@ async function getProjects(ownerIds: string[]): Promise<MicroProject[]> {
     ownerId: project.owner_id,
     title: project.title,
     summary: project.summary,
-    requiredSkills: project.required_skill_ids.map((id) => skillLabels[id] ?? id.replaceAll("_", " ")),
+    requiredSkills: project.micro_project_skills.map((projectSkill) => projectSkill.skills.name),
     status: project.status,
     applicationCount: counts.get(project.id) ?? 0,
   }));

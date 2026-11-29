@@ -8,14 +8,20 @@ create table public.micro_projects (
   title               text not null check (char_length(title) between 1 and 120),
   summary             text not null check (char_length(summary) between 1 and 240),
   description         text not null default '' check (char_length(description) <= 4000),
-  required_skill_ids  text[] not null default '{}',
   status              text not null default 'draft' check (status in ('draft', 'open', 'closed')),
   created_at          timestamptz not null default now(),
-  updated_at          timestamptz not null default now(),
-  check (cardinality(required_skill_ids) <= 20),
-  check (array_position(required_skill_ids, null) is null)
+  updated_at          timestamptz not null default now()
 );
 comment on table public.micro_projects is 'Mentor-owned micro-projects. Students can discover open projects; only the owning mentor manages them.';
+
+-- The skills a project needs, one row each. The foreign key keeps every id real, and
+-- on delete restrict stops M1 deleting a skill that a project still needs.
+create table public.micro_project_skills (
+  project_id  uuid not null references public.micro_projects (id) on delete cascade,
+  skill_id    text not null references public.skills (id) on delete restrict,
+  primary key (project_id, skill_id)
+);
+comment on table public.micro_project_skills is 'Skills a micro-project requires. Readable with the project; only its mentor changes them.';
 
 create table public.applications (
   id          uuid primary key default gen_random_uuid(),
@@ -32,29 +38,6 @@ comment on table public.applications is 'Student-owned applications to micro-pro
 create index micro_projects_owner_status_idx on public.micro_projects (owner_id, status);
 create index applications_project_status_idx on public.applications (project_id, status);
 
--- Keep the skill ids valid against M1's shared catalogue, and maintain both update timestamps.
-create function private.guard_micro_project_skills()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  if exists (
-    select 1
-    from unnest(new.required_skill_ids) as required(skill_id)
-    where not exists (select 1 from public.skills s where s.id = required.skill_id)
-  ) then
-    raise exception 'every required skill must exist in the skills catalogue' using errcode = '23503';
-  end if;
-  return new;
-end;
-$$;
-revoke execute on function private.guard_micro_project_skills() from public, anon, authenticated;
-
-create trigger micro_projects_skills_guard
-  before insert or update of required_skill_ids on public.micro_projects
-  for each row execute function private.guard_micro_project_skills();
-
 create trigger micro_projects_updated_at
   before update on public.micro_projects
   for each row execute function private.set_updated_at();
@@ -63,17 +46,19 @@ create trigger applications_updated_at
   before update on public.applications
   for each row execute function private.set_updated_at();
 
-revoke all on table public.micro_projects, public.applications from anon, authenticated;
+revoke all on table public.micro_projects, public.micro_project_skills, public.applications from anon, authenticated;
 grant select on public.micro_projects to authenticated;
-grant insert (id, owner_id, title, summary, description, required_skill_ids, status),
-  update (title, summary, description, required_skill_ids, status) on public.micro_projects to authenticated;
+grant insert (id, owner_id, title, summary, description, status),
+  update (title, summary, description, status) on public.micro_projects to authenticated;
 grant delete on public.micro_projects to authenticated;
+grant select, insert (project_id, skill_id), delete on public.micro_project_skills to authenticated;
 grant select on public.applications to authenticated;
 grant insert (id, owner_id, project_id, message) on public.applications to authenticated;
 grant update (status) on public.applications to authenticated;
-grant all on public.micro_projects, public.applications to service_role;
+grant all on public.micro_projects, public.micro_project_skills, public.applications to service_role;
 
 alter table public.micro_projects enable row level security;
+alter table public.micro_project_skills enable row level security;
 alter table public.applications enable row level security;
 
 create policy "micro projects: students read open and mentors read own"
@@ -140,6 +125,27 @@ create policy "micro projects: owning mentor deletes own"
     )
   );
 
+create policy "project skills: read with the project"
+  on public.micro_project_skills for select
+  to authenticated
+  using (exists (select 1 from public.micro_projects mp where mp.id = project_id));
+
+create policy "project skills: owning mentor adds"
+  on public.micro_project_skills for insert
+  to authenticated
+  with check (exists (
+    select 1 from public.micro_projects mp
+    where mp.id = project_id and mp.owner_id = (select auth.uid())
+  ));
+
+create policy "project skills: owning mentor removes"
+  on public.micro_project_skills for delete
+  to authenticated
+  using (exists (
+    select 1 from public.micro_projects mp
+    where mp.id = project_id and mp.owner_id = (select auth.uid())
+  ));
+
 create policy "applications: student or owning mentor reads"
   on public.applications for select
   to authenticated
@@ -176,14 +182,14 @@ create policy "applications: eligible student applies to open project"
       where mp.id = project_id
         and mp.status = 'open'
         and not exists (
-          select 1
-          from unnest(mp.required_skill_ids) as required(skill_id)
-          where not exists (
-            select 1 from public.student_skills ss
-            where ss.student_id = (select auth.uid())
-              and ss.skill_id = required.skill_id
-              and ss.status in ('practised', 'verified')
-          )
+          select 1 from public.micro_project_skills mps
+          where mps.project_id = mp.id
+            and not exists (
+              select 1 from public.student_skills ss
+              where ss.student_id = (select auth.uid())
+                and ss.skill_id = mps.skill_id
+                and ss.status in ('practised', 'verified')
+            )
         )
     )
   );

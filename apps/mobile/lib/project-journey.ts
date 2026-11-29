@@ -1,4 +1,5 @@
 import { demoProjectJourney } from "./demo/project-journey";
+import { demoPassport } from "./demo/passport";
 import { isTestMode } from "./testMode";
 import { verificationDecision, verificationScore } from "./verification";
 
@@ -7,6 +8,20 @@ export function getProjectJourney(projectId: string) {
   if (!isTestMode || projectId !== demoProjectJourney.projectId) return null;
   const score = verificationScore(demoProjectJourney.ratings.map((item) => item.score));
   return { ...demoProjectJourney, verificationScore: score, decision: verificationDecision(score) };
+}
+
+/** Passport details sent with a demo application, derived from the Module 5 sample passport. */
+export function getProjectPassportSummary() {
+  if (!isTestMode) return null;
+  return {
+    name: demoPassport.student.name,
+    pathLabel: demoPassport.student.pathLabel,
+    publicLink: demoPassport.share.link,
+    verifiedCount: demoPassport.skills.filter((skill) => skill.status === "verified").length,
+    practisedCount: demoPassport.skills.filter((skill) => skill.status === "practised").length,
+    shownCount: demoPassport.skills.filter((skill) => skill.shown).length,
+    totalCount: demoPassport.skills.length,
+  };
 }
 
 /** Demo actions deliberately do not submit data or call an AI service. */

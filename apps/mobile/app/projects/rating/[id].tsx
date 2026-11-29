@@ -20,7 +20,7 @@ export default function ProjectRatingScreen() {
         <Card style={styles.card}>
           <View style={styles.overall}>
             <View><Text variant="caption" color="secondary">Overall</Text><Text variant="display">{journey.verificationScore}<Text variant="bodyStrong" color="secondary"> / 5</Text></Text></View>
-            <Chip label={journey.decision === "verified" ? "React Verified" : "Revise"} tone={journey.decision === "verified" ? "verified" : "neutral"} />
+            <Chip label={journey.decision === "verified" ? `${journey.verifiedSkill} Verified` : "Revise"} tone={journey.decision === "verified" ? "verified" : "neutral"} />
           </View>
           {journey.ratings.map((item) => (
             <View key={item.label} style={styles.ratingRow}>
@@ -35,15 +35,15 @@ export default function ProjectRatingScreen() {
         <Text variant="caption" color="secondary">From your mentor</Text>
         <Card style={styles.card}>
           <View style={styles.mentor}>
-            <View style={styles.avatar}><Text variant="captionStrong">KA</Text></View>
-            <View style={styles.flex}><Text variant="bodyStrong">{journey.mentor}</Text><Text variant="caption" color="secondary">Senior front-end developer · {journey.company}</Text></View>
+            <View style={styles.avatar}><Text variant="captionStrong">{journey.mentorInitials}</Text></View>
+            <View style={styles.flex}><Text variant="bodyStrong">{journey.mentor}</Text><Text variant="caption" color="secondary">{journey.mentorRole} · {journey.company}</Text></View>
           </View>
           <Text variant="small">“{journey.mentorComment}”</Text>
         </Card>
 
         <Card style={styles.card}>
-          <View style={styles.row}><Icon name="check-circle" size={space.md} color={colors.status.verified.fg} /><SkillLogo skill="React" /><Text variant="small" style={styles.flex}>Practised → Verified</Text></View>
-          <View style={styles.row}><Icon name="chart" size={space.md} color={colors.icon.default} /><Text variant="small" style={styles.flex}>Readiness for Web Developer</Text><Text variant="captionStrong">{journey.readinessBefore}% → {journey.readinessAfter}%</Text></View>
+          <View style={styles.row}><Icon name="check-circle" size={space.md} color={colors.status.verified.fg} /><SkillLogo skill={journey.verifiedSkill} /><Text variant="small" style={styles.flex}>{journey.verifiedSkill} · Practised → Verified</Text></View>
+          <View style={styles.row}><Icon name="chart" size={space.md} color={colors.icon.default} /><Text variant="small" style={styles.flex}>Readiness for {journey.targetRole}</Text><Text variant="captionStrong">{journey.readinessBefore}% → {journey.readinessAfter}%</Text></View>
         </Card>
         <Chip label="TEST MODE · sample rating; passport unchanged" tone="butter" />
         <Button label="Back to Projects" block onPress={back} />

@@ -51,7 +51,7 @@ export default function ProjectDetailScreen() {
             <Chip label={`Fit ${project.fitPercent}%`} tone="verified" />
           </View>
           <Text variant="small" color="secondary">It checks the skills you&apos;re strongest in on your roadmap, and it&apos;s short enough for a semester.</Text>
-          <Text variant="caption" color="secondary">Fit comes from your skills, role and aim.</Text>
+          <Text variant="caption" color="secondary">Fit comes from your skills and your target role.</Text>
         </Card>
 
         <Card style={styles.card}>
@@ -67,10 +67,10 @@ export default function ProjectDetailScreen() {
         <Card style={styles.card}>
           <Text variant="label" color="secondary">Your mentor</Text>
           <View style={styles.row}>
-            <View style={styles.avatar}><Text variant="captionStrong">KA</Text></View>
+            <View style={styles.avatar}><Text variant="captionStrong">{project.mentorInitials}</Text></View>
             <View style={styles.flex}>
               <Text variant="bodyStrong">{project.mentor}</Text>
-              <Text variant="caption" color="secondary">Senior front-end developer · {project.partner}</Text>
+              <Text variant="caption" color="secondary">{project.mentorRole} · {project.partner}</Text>
             </View>
           </View>
         </Card>

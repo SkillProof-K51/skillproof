@@ -5,7 +5,18 @@ export const demoProjectJourney = {
   role: "Web Developer path",
   publicLink: "skillproof.test/p/aina-sofea",
   mentor: "Kamal Ariff",
+  mentorInitials: "KA",
+  mentorRole: "Senior front-end developer",
   company: "Contoh Tech Sdn Bhd",
+  verifiedSkill: "React",
+  targetRole: "Web Developer",
+  applicationNote: "I'd like to build a booking form that a real café could use, and get feedback on my React.",
+  handIn: {
+    dueLabel: "Due Fri 13 Nov",
+    link: "https://aina-sofea.github.io/cafe-sinar",
+    reflection: "I built the café's page in React with a menu, opening hours and a booking form. The hardest part was the form: it now checks the date, time and number of people before it sends. I tested it on my phone and laptop.",
+    checklist: ["Works on a phone and a laptop", "Clean, readable components", "The booking form checks its fields", "This is my own work"],
+  },
   stages: [
     { label: "Applied", date: "29 Oct" },
     { label: "Accepted by Kamal Ariff", date: "30 Oct" },
@@ -29,5 +40,5 @@ export const demoProjectJourney = {
   ],
   mentorComment: "The booking form is solid — it catches every bad date I tried. Next time, split the menu into smaller components and say more in your reflection about the photo sizes.",
   readinessBefore: 72,
-  readinessAfter: 84,
+  readinessAfter: 82,
 } as const;

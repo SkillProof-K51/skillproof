@@ -6,7 +6,7 @@ export function verificationScore(ratings: readonly number[]): number {
   if (ratings.length !== 5 || ratings.some((rating) => !Number.isInteger(rating) || rating < 1 || rating > 5)) {
     throw new RangeError("A verification score needs five whole-number ratings from 1 to 5.");
   }
-  return Math.round(ratings.reduce((total, rating) => total + rating, 0) / ratings.length);
+  return Math.floor(ratings.reduce((total, rating) => total + rating, 0) / ratings.length);
 }
 
 /**

@@ -6,7 +6,7 @@ import { StyleSheet, View } from "react-native";
 import { ModulePlaceholder } from "../../components/ModulePlaceholder";
 import { ProjectCard } from "../../components/home/ProjectCard";
 import { Button, Card, Chip, Hero, Screen, SegmentedControl, Text } from "../../components/ui";
-import { getProjects } from "../../lib/projects";
+import { getProjectTabExample, getProjects } from "../../lib/projects";
 
 /** Module 4's TEST MODE project list, with filters for matches, applications and completed work. */
 export default function ProjectsScreen() {
@@ -18,6 +18,7 @@ export default function ProjectsScreen() {
 
   const openProjects = projects.filter((project) => !project.lockedBy);
   const lockedProjects = projects.filter((project) => project.lockedBy);
+  const example = filter === "for-you" ? null : getProjectTabExample(filter);
   const openProject = (id: string) => router.push({ pathname: "/projects/[id]", params: { id } });
   const practise = () => router.navigate("/(tabs)/challenges");
 
@@ -50,26 +51,24 @@ export default function ProjectsScreen() {
               </>
             ) : null}
           </>
-        ) : filter === "applied" ? (
+        ) : example ? (
           <Card style={styles.applicationCard}>
             <View style={styles.row}>
               <View style={styles.grow}>
-                <Text variant="sectionLabel" color="practised">Accepted · Sample application</Text>
-                <Text variant="heading">Café landing page</Text>
-                <Text variant="caption" color="secondary">Contoh Tech · HTML and CSS, React · 2 places left</Text>
+                <Text variant="sectionLabel" color={filter === "applied" ? "practised" : "verified"}>{example.statusLabel}</Text>
+                <Text variant="heading">{example.title}</Text>
+                <Text variant="caption" color="secondary">{example.summary}</Text>
               </View>
-              <Chip label="Accepted" tone="practised" />
+              <Chip label={example.badgeLabel} tone={filter === "applied" ? "practised" : "verified"} />
             </View>
-            <Button label="View project" variant="secondary" block onPress={() => router.push({ pathname: "/projects/status/[id]", params: { id: "cafe" } })} />
+            <Button
+              label={example.actionLabel}
+              variant="secondary"
+              block
+              onPress={() => router.push({ pathname: filter === "applied" ? "/projects/status/[id]" : "/projects/rating/[id]", params: { id: example.projectId } })}
+            />
           </Card>
-        ) : (
-          <Card style={styles.applicationCard}>
-            <Text variant="sectionLabel" color="verified">Verified · Sample project</Text>
-            <Text variant="heading">Café landing page</Text>
-            <Text variant="caption" color="secondary">React · Mentor rating 4 out of 5</Text>
-            <Button label="View rating" variant="secondary" block onPress={() => router.push({ pathname: "/projects/rating/[id]", params: { id: "cafe" } })} />
-          </Card>
-        )}
+        ) : null}
       </View>
     </Screen>
   );
