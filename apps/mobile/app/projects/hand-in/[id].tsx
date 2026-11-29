@@ -24,6 +24,9 @@ export default function ProjectHandInScreen() {
 
   if (!project || !journey) return <Screen aboveTabBar={false}><Hero><TopBar title="Hand in" onBack={back} /></Hero><View style={styles.content}><Card><EmptyState title="No sample hand-in" body="This hand-in preview is only available for the café project in TEST MODE." action={{ label: "Back to Projects", onPress: () => router.dismissTo("/(tabs)/projects") }} /></Card></View></Screen>;
 
+  const ownWorkIndex = journey.handIn.checklist.indexOf("This is my own work");
+  const ownWorkChecked = ownWorkIndex >= 0 && checks[ownWorkIndex] === true;
+
   const submit = () => {
     try {
       recordDemoProjectStep(id);
@@ -34,7 +37,7 @@ export default function ProjectHandInScreen() {
   };
 
   return (
-    <Screen aboveTabBar={false} footer={<View style={styles.footer}><Button label="Hand in for review" block onPress={submit} /></View>}>
+    <Screen aboveTabBar={false} footer={<View style={styles.footer}><Button label="Hand in for review" block disabled={reflectionWords > MAX_REFLECTION_WORDS || !ownWorkChecked} onPress={submit} /></View>}>
       <Hero><TopBar title="Hand in" subtitle={`${project.title} · ${journey.handIn.dueLabel}`} onBack={back} /></Hero>
       <View style={styles.content}>
         <Card style={styles.card}>

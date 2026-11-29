@@ -1,7 +1,7 @@
 /** The mentor's project rating translated to the Module 4 skill decision. */
 export type VerificationDecision = "verified" | "revise";
 
-/** Average the mentor's five rubric ratings into a whole-number 1–5 score. */
+/** Floor the average so Verified requires a true average of at least 3/5; rounding could pass a lower average. */
 export function verificationScore(ratings: readonly number[]): number {
   if (ratings.length !== 5 || ratings.some((rating) => !Number.isInteger(rating) || rating < 1 || rating > 5)) {
     throw new RangeError("A verification score needs five whole-number ratings from 1 to 5.");
