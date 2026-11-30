@@ -1,7 +1,8 @@
 import { demoRoles } from "./demo/auth";
+import { demoHome } from "./demo/home";
 import { getPassportData, passportBadges } from "./passport";
 import { isTestMode } from "./testMode";
-import { readiness, isReady, type SkillProgress } from "./fitEngine";
+import { readiness, isReady } from "./fitEngine";
 
 export type StudentAim = "internship" | "first_job" | "freelance";
 
@@ -34,25 +35,12 @@ export function getProfileData(): ProfileData | null {
 
   const badges = passportBadges(passport);
 
-  const skills: SkillProgress[] = badges.map((item) => ({
-    id: item.skill
-      .toLowerCase()
-      .replaceAll(" ", "_")
-      .replace("html_and_css", "html_css")
-      .replace("node.js", "nodejs"),
-    status: item.status,
-  }));
+  const skills = demoHome.readiness.skills;
 
-  const weights: Record<string, number> = {
-    html_css: 20,
-    javascript: 25,
-    git: 10,
-    react: 20,
-    typescript: 15,
-    nodejs: 10,
-  };
-
-  const percent = readiness(skills, weights);
+  const percent = readiness(
+    skills.map((s) => ({ id: s.name, status: s.status })),
+    Object.fromEntries(skills.map((s) => [s.name, s.weight])),
+  );
 
   return {
     student: {

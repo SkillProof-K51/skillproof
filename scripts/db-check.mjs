@@ -561,6 +561,36 @@ await expect(
   "refused:42501",
 );
 await expect(
+  "Aina sets her career aim",
+  () =>
+    q(
+      AINA,
+      `update public.student_profiles set aim = 'freelance' where id = $1`,
+      [AINA],
+    ),
+  "affected:1",
+);
+await expect(
+  "Aina cannot set Hariz's career aim",
+  () =>
+    q(
+      AINA,
+      `update public.student_profiles set aim = 'freelance' where id = $1`,
+      [HARIZ],
+    ),
+  "affected:0",
+);
+await expect(
+  "an aim outside the three choices is refused",
+  () =>
+    q(
+      AINA,
+      `update public.student_profiles set aim = 'astronaut' where id = $1`,
+      [AINA],
+    ),
+  "refused:23514",
+);
+await expect(
   "Aina cannot add a student profile",
   () => q(AINA, `insert into public.student_profiles (id) values ($1)`, [CO]),
   "refused:42501",

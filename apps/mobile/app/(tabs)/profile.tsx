@@ -40,7 +40,6 @@ export default function ProfileScreen() {
   const data = getProfileData();
 
   const [aim, setAim] = useState<StudentAim>(data?.student.aim ?? "internship");
-  const [message, setMessage] = useState("");
   const toast = useToast();
 
   const leave = () =>
@@ -96,9 +95,17 @@ export default function ProfileScreen() {
                 options={[...AIM_OPTIONS]}
                 value={aim}
                 onChange={(nextAim) => {
+                  const previous = aim;
                   setAim(nextAim);
-                  void updateStudentAim(nextAim).catch((error) => {
-                    console.error("Failed to update career aim:", error);
+                  updateStudentAim(nextAim).catch((e: unknown) => {
+                    setAim(previous);
+                    toast({
+                      message:
+                        e instanceof Error
+                          ? e.message
+                          : "Couldn't save your aim. Try again.",
+                      tone: "error",
+                    });
                   });
                 }}
                 accessibilityLabel="Choose your career aim"
@@ -149,8 +156,6 @@ export default function ProfileScreen() {
             />
           </Card>
         )}
-
-        {message ? <Text variant="small">{message}</Text> : null}
 
         <Button label="Log out" variant="secondary" block onPress={leave} />
       </View>
