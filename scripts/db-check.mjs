@@ -133,7 +133,7 @@ const WANT = {
   "authenticated:INSERT": ["job_role_skills", "job_roles", "programmes", "skills"],
   "authenticated:UPDATE": [
     "companies(document_path,join_code,name,ssm_no,website)", "coordinators(faculty)", "job_role_skills", "job_roles",
-    "mentors(job_title)", "profiles(full_name,role,status)", "programmes", "skills", "student_profiles(job_role_id,programme_id,year)",
+    "mentors(job_title)", "profiles(full_name,role,status)", "programmes", "skills", "student_profiles(aim,job_role_id,programme_id,year)",
   ],
   "authenticated:DELETE": ["job_role_skills", "job_roles", "mentors", "programmes", "skills"],
 };
@@ -260,6 +260,9 @@ await expect("Aina reads only her own", () => q(AINA, `select id from public.stu
 await expect("Aina changes her target role", () => q(AINA, `update public.student_profiles set job_role_id = 'data' where id = $1`, [AINA]), "affected:1");
 await expect("Aina cannot change Hariz's", () => q(AINA, `update public.student_profiles set year = 4 where id = $1`, [HARIZ]), "affected:0");
 await expect("Aina cannot rewrite the skills she said she'd used", () => q(AINA, `update public.student_profiles set used_skill_ids = '{react}' where id = $1`, [AINA]), "refused:42501");
+await expect("Aina sets her career aim", () => q(AINA, `update public.student_profiles set aim = 'freelance' where id = $1`, [AINA]), "affected:1");
+await expect("Aina cannot set Hariz's career aim", () => q(AINA, `update public.student_profiles set aim = 'freelance' where id = $1`, [HARIZ]), "affected:0");
+await expect("an aim outside the three choices is refused", () => q(AINA, `update public.student_profiles set aim = 'astronaut' where id = $1`, [AINA]), "refused:23514");
 await expect("Aina cannot add a student profile", () => q(AINA, `insert into public.student_profiles (id) values ($1)`, [CO]), "refused:42501");
 
 console.log("\nstudent_skills (rule 7):");

@@ -21,7 +21,7 @@ The approved proposal is the source of truth: `Workshop II/03 Deliverables/BITU3
 | # | Module | Owner | Add / update / delete | Calculation or report | AI (Gemini, server-side) |
 |---|---|---|---|---|---|
 | 1 | Industry Standards & Curriculum Alignment | Iskandar | roles, skills, skill weights (from job-ad counts), course↔skill maps | curriculum gap report | — |
-| 2 | Profile, Skill Gap & AI Matching | Insyirah | profiles, skills, target roles, saved matches | **one fit engine**: Readiness % (role) + Fit % (micro-project) | learning roadmap; explains gap and matches |
+| 2 | Profile, Skill Gap & AI Matching | Insyirah | profiles, skills, target roles, career aim, saved matches | **one fit engine**: Readiness % (role) + Fit % (micro-project) | learning roadmap; explains gap and matches |
 | 3 | AI Skill Challenges | Azim | challenges, attempts | auto-check Fix-the-bug + SQL-live in a sandbox; Practised after 3 passes; practice report | grades Explain-it against our rubric; makes variants we check |
 | 4 | Micro-Projects & Mentor Verification | Fiona | micro-projects, applications, deliverables, ratings | verification score; completion report | first review of deliverables; mentor decides |
 | 5 | Skill Passport & Talent Analytics | Azim | evidence items, share links, per-skill visibility | skill shortage report (M1 demand vs verified supply) | — |

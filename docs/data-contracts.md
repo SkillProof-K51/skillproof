@@ -10,7 +10,7 @@ catalogue is `supabase/seed.sql`. Changing a table here = a new migration in a P
 | Table | Holds | Reads | Writes | Owner |
 |---|---|---|---|---|
 | `profiles` | one row per account: `role` (student · company · mentor · coordinator · admin), `status` (active · pending · rejected), `full_name`, `email` | the user (own row), admin; a company its mentors' | made at sign-up; the user edits `full_name`; role and status only by an active admin (a role only between coordinator and admin) | shared core |
-| `student_profiles` | a student's `job_role_id`, `programme_id`, `year`, `used_skill_ids` | the student (own row), admin | made at sign-up; the student edits role, programme, year | **M2** from now |
+| `student_profiles` | a student's `job_role_id`, `programme_id`, `year`, `aim`, `used_skill_ids` | the student (own row), admin | made at sign-up; the student edits role, programme, year, aim | **M2** from now |
 | `programmes` | study programmes (placeholders until the faculty's list) | everyone, signed in or not | admin | shared core |
 | `skills` | the skill catalogue; ids are short codes (`javascript`, `html_css`) | everyone | admin | **M1** from now |
 | `job_roles` | roles a student works towards (`web`, `data`, `mobile`, `qa`) | everyone | admin | **M1** from now |
