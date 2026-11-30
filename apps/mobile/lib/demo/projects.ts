@@ -2,12 +2,13 @@ import type { SkillStatus } from "../../components/ui/StatusBadge";
 import type { MicroProject } from "../home";
 import { demoHome } from "./home";
 
-const DETAILS: Record<string, { partner: string; summary: string; description: string; skillIds: string[]; duration: string; mentor: string; mentorInitials: string; mentorRole: string; deliverables: string[]; rubric: string[] }> = {
+const DETAILS: Record<string, { partner: string; summary: string; description: string; skillIds: string[]; verificationSkillId?: string; duration: string; mentor: string; mentorInitials: string; mentorRole: string; deliverables: string[]; rubric: string[] }> = {
   cafe: {
     partner: "Contoh Tech Sdn Bhd",
     summary: "Build a welcoming landing page for a neighbourhood café.",
     description: "Create a responsive page that introduces the café, highlights its menu, and helps visitors find opening hours and contact details.",
     skillIds: ["html_css", "react"],
+    verificationSkillId: "react",
     duration: "About 2 weeks",
     mentor: "Kamal Ariff",
     mentorInitials: "KA",
@@ -68,6 +69,7 @@ export type Project = Omit<MicroProject, "fitPercent"> & {
   mentor: string;
   mentorInitials: string;
   mentorRole: string;
+  verificationSkill?: ProjectSkill;
   deliverables: string[];
   rubric: string[];
   requiredSkills: ProjectSkill[];
@@ -95,6 +97,7 @@ export const demoProjects: Project[] = demoHome.microProjects.map((project) => {
     mentor: detail.mentor,
     mentorInitials: detail.mentorInitials,
     mentorRole: detail.mentorRole,
+    verificationSkill: requiredSkills.find((skill) => skill.id === detail.verificationSkillId),
     deliverables: detail.deliverables,
     rubric: detail.rubric,
     requiredSkills,

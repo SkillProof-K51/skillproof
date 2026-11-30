@@ -337,7 +337,7 @@ await q(ADMIN, `update public.profiles set status = 'active' where id = $1`, [CO
 await signUp(MENTOR2, "devi@example.com", { full_name: "Devi Nair", role: "mentor", join_code: (await company(CO2)).join_code });
 
 console.log("\nModule 4 (micro-projects and applications):");
-const PROJECT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const PROJECT = "12121212-1212-4121-8121-121212121212";
 const LOCKED_PROJECT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const DRAFT_PROJECT = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const OTHER_PROJECT = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";

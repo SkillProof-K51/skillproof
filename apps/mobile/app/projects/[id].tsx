@@ -7,7 +7,8 @@ import { Button, Card, Chip, Divider, EmptyState, Hero, Icon, ListRow, Screen, S
 import { getProject } from "../../lib/projects";
 
 const DIVIDER_INSET = space.xl;
-const PROJECT_ICON_SIZE = space.xl * 3;
+const PROJECT_ICON_SIZE = 28;
+const PROJECT_ICON_CONTAINER_SIZE = space.xl * 3;
 
 /** M4 project detail: fit, skills, mentor, deliverables and rubric, with Apply pinned below. */
 export default function ProjectDetailScreen() {
@@ -36,7 +37,7 @@ export default function ProjectDetailScreen() {
       </Hero>
       <View style={styles.content}>
         <Card style={styles.projectCard}>
-          <View style={styles.projectIcon}><Icon name="briefcase" size={28} color={colors.accent.brand} /></View>
+          <View style={styles.projectIcon}><Icon name="briefcase" size={PROJECT_ICON_SIZE} color={colors.accent.brand} /></View>
           <Text variant="heading">{project.title}</Text>
           <Text variant="body" color="secondary">{project.summary}</Text>
           <View style={styles.meta}>
@@ -102,7 +103,7 @@ function MissingProject({ onBack }: { onBack: () => void }) {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: layout.gutter, gap: gap.loose },
   projectCard: { alignItems: "flex-start", gap: space.md },
-  projectIcon: { alignItems: "center", justifyContent: "center", width: PROJECT_ICON_SIZE, height: PROJECT_ICON_SIZE, borderRadius: PROJECT_ICON_SIZE, backgroundColor: colors.bg.surface, alignSelf: "center" },
+  projectIcon: { alignItems: "center", justifyContent: "center", width: PROJECT_ICON_CONTAINER_SIZE, height: PROJECT_ICON_CONTAINER_SIZE, borderRadius: PROJECT_ICON_CONTAINER_SIZE, backgroundColor: colors.bg.surface, alignSelf: "center" },
   card: { gap: space.md },
   meta: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
