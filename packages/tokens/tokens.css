@@ -74,6 +74,7 @@
   --color-code-comment: #6a9955;
   --color-code-line-right: rgba(78, 201, 140, 0.24);
   --color-code-line-wrong: rgba(244, 112, 103, 0.26);
+  --color-code-line-picked: rgba(86, 156, 214, 0.30);
   --color-overlay-scrim: rgba(51, 65, 85, 0.45);
   --color-shadow-ink: #334259;
   --radius-control: 6px;

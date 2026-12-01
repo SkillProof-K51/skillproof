@@ -1,9 +1,10 @@
 import { colors, gap, layout, space } from "@skillproof/tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { KINDS } from "../../components/challenges/ChallengeRow";
+import { LoadingScreen } from "../../components/challenges/LoadingScreen";
 import { CheckList } from "../../components/challenges/CheckList";
 import { ResultCelebration } from "../../components/challenges/ResultCelebration";
 import {
@@ -24,6 +25,7 @@ import {
 } from "../../components/ui";
 import { getChallengeResult, toPractisedLabel, type ChallengeResult } from "../../lib/challenges";
 import { isTestMode } from "../../lib/testMode";
+import { useLoad } from "../../lib/useLoad";
 
 const LOGO = 24; // the skill's logo in the progress card
 const ICON = 20; // card heading icons (unlock, hint, AI)
@@ -36,21 +38,32 @@ const ICON = 20; // card heading icons (unlock, hint, AI)
  */
 export default function ResultScreen() {
   const router = useRouter();
-  const toast = useToast();
   const { id, fresh } = useLocalSearchParams<{ id?: string; fresh?: string }>();
-  const result = id ? getChallengeResult(id) : null;
-  const [celebrating, setCelebrating] = useState(fresh === "1" && !!result?.passed);
+  const load = useCallback(() => (id ? getChallengeResult(id, fresh === "1") : Promise.resolve(null)), [id, fresh]);
+  const { data: result, error, reload } = useLoad(load);
 
   const backToChallenges = () => router.dismissTo("/challenges");
+  if (result === undefined) return <LoadingScreen title="Result" error={error} onRetry={reload} onBack={backToChallenges} />;
   if (!result) return <NoResult onBack={backToChallenges} />;
+  return <ResultView result={result} fresh={fresh === "1"} onBack={backToChallenges} />;
+}
+
+function ResultView({ result, fresh, onBack: backToChallenges }: { result: ChallengeResult; fresh: boolean; onBack: () => void }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [celebrating, setCelebrating] = useState(fresh && result.passed);
+
   if (celebrating) return <ResultCelebration result={result} onContinue={() => setCelebrating(false)} />;
 
   const kind = KINDS[result.kind];
   const { progress, unlocked, feedback } = result;
   // TODO (Module 4): open the project itself, not the Projects tab
   const openProject = () => router.navigate("/projects");
-  // TODO (Module 3, weeks 7–11): open the challenge again
-  const tryAgain = () => toast({ message: "Challenge screens arrive with Module 3 (weeks 7–11)", tone: "info" });
+  // real data: answer it again · TEST MODE has nothing to answer
+  const tryAgain = () =>
+    isTestMode
+      ? toast({ message: "TEST MODE: demo results can’t be retried", tone: "info" })
+      : router.replace({ pathname: "/challenges/attempt", params: { id: result.challengeId } });
 
   return (
     <Screen aboveTabBar={false}>

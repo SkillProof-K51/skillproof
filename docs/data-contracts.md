@@ -15,13 +15,16 @@ catalogue is `supabase/seed.sql`. Changing a table here = a new migration in a P
 | `skills` | the skill catalogue; ids are short codes (`javascript`, `html_css`) | everyone | admin | **M1** from now |
 | `job_roles` | roles a student works towards (`web`, `data`, `mobile`, `qa`) | everyone | admin | **M1** from now |
 | `job_role_skills` | a role's roadmap: `position` (order) and `weight` (integer 1–100) | everyone | admin | **M1** from now |
-| `student_skills` | per student per skill: `not_yet → practised → verified`. **No row = not yet** | the student (own rows), admin | **only** M3's function (practised) and M4's function (verified), still to build. The app never writes here | shared core |
+| `student_skills` | per student per skill: `not_yet → practised → verified`. **No row = not yet** | the student (own rows), admin | **only** M3's `record_attempt()` (practised) and M4's function (verified, still to build). The app never writes here | shared core |
 | `companies` | a company account's name, SSM no., website, document path, **join code** | the company, its mentors, admin | made at sign-up; the company edits its details and draws a new code (sets it to null); the database draws every code | shared core |
 | `mentors` | a mentor and the company they joined (`company_id`), job title | the mentor, their company, admin | made at sign-up with an approved company's code; the mentor edits the title; the company (or an admin) removes them | shared core |
 | `coordinators` | a coordinator's faculty | the coordinator, admin | made at sign-up; the coordinator edits it | shared core |
 | `micro_projects` | mentor-authored projects, required skills, and publication status | students: open projects; a mentor: own projects; a company: projects of its own mentors; admin | owning mentor creates and manages | **M4 draft** |
 | `micro_project_skills` | the skills a micro-project needs | anyone who can see the project | its mentor | **M4 draft** |
 | `applications` | a student's application to a project and its status | student: own applications; mentor and company: applications to their projects; admin | student applies when eligible; owning mentor decides status | **M4 draft** |
+| `challenges` | a challenge: skill, kind (`fix_bug` · `sql_live` · `explain_it`), `mode` (how it's answered: `run` · `pick` · `query` · `explain`), task, code shown, fixes to pick from, `status` (draft · live · retired) | students: live ones; admin: all | admin (the portal page in M3 PR B) | **M3** |
+| `challenge_keys` | each challenge's answer key: hidden tests, the tables + reference query, the buggy line + right fix, the hint | admin and the grader (service role) only — **never a student** | admin | **M3** |
+| `attempts` | every graded answer: student, challenge, skill, answer, `score` 0–100, `passed`, the checks and hint shown | the student (own), admin | **only** `public.record_attempt()`, called by the `grade-attempt` Edge Function with the service role. The app never sends a score | **M3** |
 
 "Everyone" includes signed-out visitors: onboarding shows roles and roadmaps before sign-up.
 
@@ -33,13 +36,14 @@ catalogue is `supabase/seed.sql`. Changing a table here = a new migration in a P
 - **A skill a student holds can't be deleted** (M1's delete page should say so, not crash).
 - **A skill a micro-project needs can't be deleted** (`micro_project_skills.skill_id` uses `on delete restrict`); M1's delete page should report the database refusal.
 - **M4 draft:** a project is owned by its mentor; its company can read projects and application counts through the mentor's company link. A student reads open projects and applies only after practising every required skill. The student owns the application; only its mentor can decide it. See the unapplied draft migration `20261126115900_m4_projects.sql`.
+- **M3:** a pass is a score ≥ `challenge_rules().pass_mark` (70); a skill becomes `practised` after `passes_to_practise` (3) **different** live challenges in it are passed — repeats count once (`skill_passes()`). A challenge with attempts can't be deleted: retire it (`status = 'retired'`); students keep their passes.
 - Deleting an account deletes its rows everywhere.
 
 ## Plugging your module in
 
 - **Point at a student** with `references public.student_profiles (id) on delete cascade`, at any user with `public.profiles (id)`, at a skill with `references public.skills (id)`. Your owner column is still `owner_id … references auth.users (id)` when the row belongs to whoever made it.
 - **Admin-only writes** in a policy: `with check ((select private.is_admin()))`.
-- **Writing a skill status** (M3, M4): a `security definer` function in the `private` schema that checks the evidence (3 passes ≥ 70 %, or a mentor rating ≥ 3) and then inserts or updates `student_skills`. Ask Azim before you write it.
+- **Writing a skill status** (M3, M4): a `security definer` function in the `private` schema that checks the evidence (3 passes ≥ 70 %, or a mentor rating ≥ 3) and then inserts or updates `student_skills`. Ask Azim before you write it. M3's is `public.record_attempt()` instead: its caller is an Edge Function using the service role over the API, which only reaches `public`, so it is a plain (invoker) function executable by `service_role` alone.
 - **Mobile reads** go in `lib/<area>.ts`: TEST MODE first (`isTestMode` → demo data), else `supabase().from(…)`. Screens load them with `useLoad(getSomething)` (`lib/useLoad.ts`), which gives `data`, `error` and `reload`; examples: `getTargetRoles()` in `lib/auth.ts`, the onboarding screen.
 - **Test your table**: add your two-account checks to `scripts/db-check.mjs` (copy a block there) and run `pnpm db:check`. It runs every migration on a throwaway Postgres on your laptop, then the checks, with no Supabase account. CI runs it on every PR.
 

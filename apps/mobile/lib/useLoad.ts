@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Loaded<T> = {
   /** undefined until it arrives */
@@ -7,6 +8,8 @@ export type Loaded<T> = {
   error?: string;
   /** Try again, e.g. from the error's button. */
   reload: () => void;
+  /** Read again but keep showing what's there until the new data arrives (no blank flash). */
+  refresh: () => void;
 };
 
 /**
@@ -30,5 +33,23 @@ export function useLoad<T>(load: () => Promise<T>): Loaded<T> {
     setState({});
     setAttempt((n) => n + 1);
   }, []);
-  return { ...state, reload };
+  const refresh = useCallback(() => setAttempt((n) => n + 1), []);
+  return { ...state, reload, refresh };
+}
+
+/**
+ * Calls `refresh` each time the screen comes back into view (not the first time: useLoad already
+ * read it). E.g. a tab that should show a score the student just earned on another screen.
+ */
+export function useRefreshOnFocus(refresh: () => void) {
+  const first = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (first.current) {
+        first.current = false;
+        return;
+      }
+      refresh();
+    }, [refresh]),
+  );
 }
