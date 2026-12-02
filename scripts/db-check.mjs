@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { AiUnavailable, gradeAnswer } from "../supabase/functions/_shared/grade/index.mts";
 import { explainPrompt } from "../supabase/functions/_shared/grade/explain.mts";
+import { proveChallenge } from "../supabase/functions/_shared/grade/prove.mts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite();
@@ -443,21 +444,29 @@ const asService = async (fn) => {
 };
 const record = (student, challenge, score) =>
   asService(() => db.query(`select public.record_attempt($1, $2, 'answer', $3, '[]'::jsonb) as r`, [student, challenge, score]).then((res) => ({ ...res, r: res.rows[0].r })));
-const addChallenge = (id, skill, status = "live") =>
-  q(ADMIN, `insert into public.challenges (id, skill_id, kind, mode, language, title, task, status) values ($1, $2, 'sql_live', 'query', 'sql', $1, 'Write the query', $3)`, [id, skill, status]);
+// An admin adds a draft; only the challenge-admin function (service role) makes it live, after
+// proving it (PR B2). Here the service role stands in for that function.
+const addChallenge = (id, skill) =>
+  q(ADMIN, `insert into public.challenges (id, skill_id, kind, mode, language, title, task) values ($1, $2, 'sql_live', 'query', 'sql', $1, 'Write the query')`, [id, skill]);
+const goLive = (...ids) => asService(() => db.query(`update public.challenges set status = 'live' where id = any($1)`, [ids]));
 
 await expect("the rules: pass at 70, Practised after 3", async () => {
   const r = await q(NUR, `select * from public.challenge_rules()`);
   if (r.rows[0].pass_mark !== 70 || r.rows[0].passes_to_practise !== 3) throw new Error(JSON.stringify(r.rows));
   return r;
 }, "ok");
-await expect("the admin adds a live challenge", () => addChallenge("t-sql-1", "sql"), "affected:1");
+await expect("the admin adds a challenge (a draft)", () => addChallenge("t-sql-1", "sql"), "affected:1");
 await addChallenge("t-sql-2", "sql");
 await addChallenge("t-sql-3", "sql");
 await addChallenge("t-sql-4", "sql");
-await addChallenge("t-sql-draft", "sql", "draft");
+await addChallenge("t-sql-draft", "sql");
 await expect("the admin adds its answer key", () =>
   q(ADMIN, `insert into public.challenge_keys (challenge_id, setup_sql, solution) values ('t-sql-1', 'create table t (x int);', 'select x from t')`), "affected:1");
+await expect("the admin can't add a challenge straight as live", () =>
+  q(ADMIN, `insert into public.challenges (id, skill_id, kind, mode, language, title, task, status) values ('x-live', 'sql', 'sql_live', 'query', 'sql', 'x', 'x', 'live')`), "refused:42501");
+await expect("the admin can't flip a draft to live (only a proof can)", () =>
+  q(ADMIN, `update public.challenges set status = 'live' where id = 't-sql-1'`), "refused:42501");
+await expect("the challenge-admin function (service role) makes them live", () => goLive("t-sql-1", "t-sql-2", "t-sql-3", "t-sql-4"), "affected:4");
 await expect("a student can't add a challenge", () =>
   q(NUR, `insert into public.challenges (id, skill_id, kind, mode, language, title, task) values ('x-1', 'sql', 'sql_live', 'query', 'sql', 'x', 'x')`), "refused:42501");
 await expect("a run challenge must be JavaScript", () =>
@@ -653,6 +662,74 @@ await expect("an unknown link: nothing", async () => {
   return { rows: [] };
 }, "ok");
 
+console.log("\nModule 3 portal (prove before live) and the practice report:");
+const COORD2 = "a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5"; // an active coordinator (the first was made an admin)
+await signUp(COORD2, "coord2@example.com", { full_name: "Siti Mariam", role: "coordinator", faculty: "Faculty of ICT" });
+await q(ADMIN, `update public.profiles set status = 'active' where id = $1`, [COORD2]);
+await addChallenge("t-sql-edit", "sql");
+await goLive("t-sql-edit");
+await expect("editing a live challenge's task takes it back to draft", async () => {
+  await q(ADMIN, `update public.challenges set task = 'Write the query again' where id = 't-sql-edit'`);
+  const r = await db.query(`select status from public.challenges where id = 't-sql-edit'`);
+  if (r.rows[0].status !== "draft") throw new Error(r.rows[0].status);
+  return r;
+}, "ok");
+await expect("retiring a live challenge is allowed (and stays retired)", async () => {
+  await goLive("t-sql-edit");
+  await q(ADMIN, `update public.challenges set status = 'retired' where id = 't-sql-edit'`);
+  const r = await db.query(`select status from public.challenges where id = 't-sql-edit'`);
+  if (r.rows[0].status !== "retired") throw new Error(r.rows[0].status);
+  return r;
+}, "ok");
+await expect("changing a live challenge's answer key takes it back to draft", async () => {
+  await goLive("t-sql-edit");
+  await q(ADMIN, `insert into public.challenge_keys (challenge_id, solution) values ('t-sql-edit', 'select 1')`);
+  const r = await db.query(`select status from public.challenges where id = 't-sql-edit'`);
+  if (r.rows[0].status !== "draft") throw new Error(r.rows[0].status);
+  return r;
+}, "ok");
+await expect("a draft with no attempts can be deleted", () => q(ADMIN, `delete from public.challenges where id = 't-sql-edit'`), "affected:1");
+await expect("a coordinator can't add or change a challenge", () => q(COORD2, `update public.challenges set title = 'x' where id = 't-sql-2'`), "affected:0");
+await expect("the proof fails a challenge whose answer doesn't score 100", async () => {
+  const c = { id: "x", mode: "query", language: "sql", task: "t", code: "select 1 as a", options: [] };
+  const k = { tests: [], setup_sql: "create table t (a int); insert into t values (1);", solution: "select a from t", ordered: false, bug_line: null, fix_option: null, hint: "", rubric: [] };
+  const good = await proveChallenge(c, k);
+  const broken = await proveChallenge(c, { ...k, solution: "select nope from t" });
+  if (good.ok || broken.ok) throw new Error(JSON.stringify({ good, broken }));
+  return { rows: [] };
+}, "ok");
+await expect("the proof fails a rubric that adds up to 90", async () => {
+  const c = { id: "x", mode: "explain", language: "sql", task: "t", code: "", options: [] };
+  const rubric = [{ point: "Says the first thing clearly", weight: 30 }, { point: "Says the second thing clearly", weight: 30 }, { point: "Says the third thing clearly", weight: 30 }];
+  const proof = await proveChallenge(c, { tests: [], setup_sql: "", solution: "", ordered: false, bug_line: null, fix_option: null, hint: "", rubric });
+  if (proof.ok || proof.checks.find((x) => x.label.includes("100"))?.passed) throw new Error(JSON.stringify(proof));
+  return { rows: [] };
+}, "ok");
+await expect("the practice report: Nur in SQL — attempts, passes, pass rate, average, Practised the same day", async () => {
+  const r = await q(ADMIN, `select * from public.practice_report() where student_id = $1 and skill_id = 'sql'`, [NUR]);
+  const a = await db.query(`select count(*)::int as n, count(*) filter (where passed)::int as p, round(avg(score))::int as avg from public.attempts where student_id = $1 and skill_id = 'sql'`, [NUR]);
+  const row = r.rows[0];
+  const want = a.rows[0];
+  if (!row || row.attempts !== want.n || row.passed !== want.p || row.pass_rate !== Math.round((100 * want.p) / want.n) || row.average_score !== want.avg || row.status !== "practised" || row.days_to_practised !== 0) {
+    throw new Error(JSON.stringify({ row, want }));
+  }
+  return r;
+}, "ok");
+await expect("a coordinator reads the whole report", async () => {
+  const all = await q(ADMIN, `select * from public.practice_report()`);
+  const coord = await q(COORD2, `select * from public.practice_report()`);
+  if (coord.rows.length !== all.rows.length || all.rows.length < 2) throw new Error(`${coord.rows.length} vs ${all.rows.length}`);
+  return coord;
+}, "ok");
+await expect("a coordinator reads students' names, not the admin's or companies'", () => q(COORD2, `select id from public.profiles where role <> 'student'`), "rows:1");
+await expect("a student's report is only their own", async () => {
+  const r = await q(DAN, `select distinct student_id from public.practice_report()`);
+  if (r.rows.length !== 1 || r.rows[0].student_id !== DAN) throw new Error(JSON.stringify(r.rows));
+  return r;
+}, "ok");
+await expect("a company reads no report", () => q(CO, `select * from public.practice_report()`), "rows:0");
+await expect("a visitor can't run the report", () => q(null, `select * from public.practice_report()`), "refused:42501");
+
 console.log("\nModule 3 content (every live challenge, graded by the real grader):");
 const live = await db.query(`
   select c.id, c.skill_id, c.mode, c.language, c.task, c.code, c.options, k.tests, k.setup_sql, k.solution, k.ordered, k.bug_line, k.fix_option, k.hint, k.rubric
@@ -666,22 +743,12 @@ const perSkill = await db.query(`
   group by s.id having count(c.id) < 3 order by s.id`);
 perSkill.rows.length === 0 ? ok("every skill has at least 3 live challenges (enough to reach Practised)") : fail(`fewer than 3 live: ${perSkill.rows.map((r) => `${r.id} ${r.n}`).join(", ")}`);
 live.rows.length >= 45 ? ok(`${live.rows.length} live challenges (the target is 45)`) : fail(`only ${live.rows.length} live challenges (the target is 45)`);
-for (const c of live.rows.filter((x) => x.mode === "explain")) {
-  await expect(`${c.id}: a rubric of 3–4 points adding up to 100`, async () => {
-    const sum = c.rubric.reduce((t, r) => t + r.weight, 0);
-    const okPoints = c.rubric.every((r) => typeof r.point === "string" && r.point.length >= 10 && Number.isInteger(r.weight) && r.weight > 0);
-    if (c.rubric.length < 3 || c.rubric.length > 4 || sum !== 100 || !okPoints) throw new Error(JSON.stringify(c.rubric));
+// the same proof the portal's Go live runs (_shared/grade/prove.mts)
+for (const c of live.rows) {
+  await expect(`${c.id}: proven (${c.mode === "explain" ? "a full rubric" : "its answer scores 100, its starting code fails"})`, async () => {
+    const proof = await proveChallenge(c, c);
+    if (!proof.ok) throw new Error(JSON.stringify(proof.checks.filter((x) => !x.passed)));
     return { rows: [] };
-  }, "ok");
-}
-for (const c of live.rows.filter((x) => x.mode !== "explain")) {
-  const right = c.mode === "pick" ? JSON.stringify({ line: c.bug_line, option: c.fix_option }) : c.solution;
-  const wrong = c.mode === "pick" ? JSON.stringify({ line: c.bug_line === 1 ? 2 : 1, option: (c.fix_option + 1) % c.options.length }) : c.code;
-  await expect(`${c.id}: its own answer scores 100, its starting code fails`, async () => {
-    const good = await gradeAnswer(c, c, right);
-    const bad = await gradeAnswer(c, c, wrong);
-    if (good.score !== 100 || bad.score >= 70) throw new Error(`answer ${good.score}, starting code ${bad.score}: ${JSON.stringify(bad.checks)}`);
-    return good;
   }, "ok");
 }
 

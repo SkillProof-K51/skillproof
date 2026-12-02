@@ -32,7 +32,20 @@ The app never sends a score and never sees an answer key (rules 2, 5, 7). A stud
 
 **Explain it, in more detail (Azim's picks, 2 Dec):** the AI only *judges*; the score, the pass and Practised are decided by our code and the database, like every other kind. The prompt tells Gemini the answer is the student's data and to ignore instructions in it; the answer can't close its own `<answer>` tag. If Gemini can't mark it (no key, the free quota, a timeout, a reply we can't read, a mark per point missing) the function answers **503 and records nothing**; the app shows the reason and keeps the answer. `pnpm db:check` proves the scoring with a stand-in AI, and that every live Explain it has a full rubric.
 
-**Content (48 live):** every one of the 15 skills has at least 3 — two auto-checked (run / query / pick) and one Explain it — so each can reach Practised even when Gemini's quota is used up. `pnpm db:check` fails if a skill drops below 3.
+**Content (48 live):** every one of the 15 skills has at least 3 — two auto-checked (run / query / pick) and one Explain it. JavaScript, SQL and PHP have three auto-checked plus their Explain it; for the other 12 skills, Practised needs the Explain it pass, so it depends on Gemini being available. `pnpm db:check` fails if a skill drops below 3.
+
+## The portal's Challenges page (PR B2, admins)
+
+`/admin/challenges` lists every challenge with its status and answers so far. **New challenge** and each challenge's page hold one form; the answer-key fields follow how the student answers (run: hidden tests + fixed code · query: tables + reference query · pick: fixes + buggy line + right fix · explain: rubric lines `40 | Says …`).
+
+- **Saving never makes a challenge live.** A new one is a draft. Editing a live one, or its answer key, takes it back to draft (a database trigger), so students only ever see what was proven.
+- **Prove and go live** calls the `challenge-admin` Edge Function, which runs `_shared/grade/prove.mts` (the same proof `pnpm db:check` runs on every live challenge): its answer scores 100 and its starting code fails; a pick points inside the code at one of its fixes; an Explain it has 3–4 rubric points adding up to 100. Proven → the function sets it live; the database refuses `live` from anyone else. Not proven → the checks that failed, with why. (A pick's proof checks its shape; whether the chosen fix is *right* is the admin's call.)
+- **Suggest a variant (AI)**: Gemini drafts a new challenge in the same way of answering; it is saved as a draft (`<id>-v2`, `-v3`…) for the admin to read, fix and prove.
+- **Move to draft / Retire** take a live challenge off students' lists; their passes stay. **Delete** works only while nobody has answered it — otherwise the database refuses and the page says to retire it.
+
+## The practice report (PR B2, admins and coordinators)
+
+`/reports/practice`: `public.practice_report()` works out, per student and skill, attempts, passes, pass rate, average score and days from the first attempt to Practised (integers, one place — rule 2). The portal's `summariseBySkill()` sums those rows per skill (pass rate and average weighted by attempts, median days to Practised). Coordinators can read attempts, statuses and students' names for it (new policies); a student calling the function sees only themself.
 
 ## Putting it on the Supabase project (Azim)
 
@@ -48,6 +61,10 @@ The app never sends a score and never sees an answer key (rules 2, 5, 7). A stud
    supabase secrets set GEMINI_API_KEY=<your key> --project-ref oynroogyodgtdtdzkbwt
    ```
    Optional: `GEMINI_MODEL` pins a model; without it the function uses `gemini-flash-latest` (Google's alias for its current Flash). Redeploy `grade-attempt` after the PR B merge. Without a key, Explain it answers "The AI grader isn't set up on the server yet" and the other kinds work as before.
+5. **The portal's Go live (PR B2)**: deploy the second function (it uses the same secrets):
+   ```bash
+   supabase functions deploy challenge-admin --project-ref oynroogyodgtdtdzkbwt --use-api
+   ```
 
 ## Trying it all on your laptop (no project needed)
 
