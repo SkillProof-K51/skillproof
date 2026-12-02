@@ -127,16 +127,16 @@ const definers = await db.query(`
 definers.rows.length === 0 ? ok("no definer function in public (they belong in private)") : fail(`definer in public: ${definers.rows.map((r) => r.proname).join(", ")}`);
 
 // The shared core's grants, exactly (the warm-up tables keep Supabase's defaults).
-const CORE = ["profiles", "student_profiles", "programmes", "skills", "job_roles", "job_role_skills", "student_skills", "companies", "mentors", "coordinators"];
+const CORE = ["profiles", "student_profiles", "programmes", "skills", "job_roles", "job_role_skills", "student_skills", "companies", "mentors", "coordinators", "courses", "course_skills"];
 const WANT = {
   "anon:SELECT": ["job_role_skills", "job_roles", "programmes", "skills"],
   "authenticated:SELECT": [...CORE].sort(),
-  "authenticated:INSERT": ["job_role_skills", "job_roles", "programmes", "skills"],
+  "authenticated:INSERT": ["course_skills(course_code,skill_id)", "courses(code,name)", "job_role_skills", "job_roles", "programmes", "skills"],
   "authenticated:UPDATE": [
-    "companies(document_path,join_code,name,ssm_no,website)", "coordinators(faculty)", "job_role_skills", "job_roles",
+    "companies(document_path,join_code,name,ssm_no,website)", "coordinators(faculty)", "courses(code,name)", "job_role_skills", "job_roles",
     "mentors(job_title)", "profiles(full_name,role,status)", "programmes", "skills", "student_profiles(aim,job_role_id,programme_id,year)",
   ],
-  "authenticated:DELETE": ["job_role_skills", "job_roles", "mentors", "programmes", "skills"],
+  "authenticated:DELETE": ["course_skills", "courses", "job_role_skills", "job_roles", "mentors", "programmes", "skills"],
 };
 const got = {};
 // SELECT / INSERT / UPDATE can be granted per column; DELETE, TRUNCATE, TRIGGER only per table.
@@ -548,6 +548,87 @@ for (const c of live.rows) {
     return good;
   }, "ok");
 }
+
+console.log("\nModule 1 (course maps):");
+// The coordinator above is an admin by now, so these two are new: one approved, one still pending.
+const COORD_OK = "c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1";
+const COORD_NEW = "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2";
+await signUp(COORD_OK, "suria@example.com", { full_name: "Suria Contoh", role: "coordinator", faculty: "Faculty of ICT" });
+await q(ADMIN, `update public.profiles set status = 'active' where id = $1`, [COORD_OK]);
+await signUp(COORD_NEW, "tan@example.com", { full_name: "Tan Contoh", role: "coordinator", faculty: "Faculty of ICT" });
+const mapRow = (course, skill) => `insert into public.course_skills (course_code, skill_id) values ('${course}', '${skill}')`;
+const unmap = (course, skill) => `delete from public.course_skills where course_code = '${course}' and skill_id = '${skill}'`;
+const newCourse = `insert into public.courses (code, name) values ('TEST1001', 'Test course')`;
+
+await expect("a student reads the 4 courses", () => q(HARIZ, `select code from public.courses`), "rows:4");
+await expect("… and the 8 skills they teach", () => q(HARIZ, `select skill_id from public.course_skills`), "rows:8");
+await expect("the unconfirmed mappings stay out (Web SQL, Mobile SQL, QA test automation)", () =>
+  q(HARIZ, `select 1 from public.course_skills where (course_code, skill_id) in (('BITM2113', 'sql'), ('BITP3453', 'sql'), ('BITP3253', 'test_automation'))`), "rows:0");
+// Which roadmap skills some course teaches, per role: the research draft's findings (Web 5 of 6, Data 2 of 4,
+// Mobile 2 of 4, QA 4 of 5). Skills, not weights: the admin's weight test above leaves Web's HTML and CSS at 30.
+await expect("the map covers the roadmap skills the research draft found, per role", async () => {
+  const r = await db.query(`
+    select r.id, string_agg(s.skill_id, ' ' order by s.skill_id) as covered
+    from public.job_roles r join public.job_role_skills s on s.job_role_id = r.id
+    where exists (select 1 from public.course_skills c where c.skill_id = s.skill_id)
+    group by r.id order by r.id`);
+  const got = r.rows.map((x) => `${x.id}: ${x.covered}`).join("; ");
+  const want = "data: data_vis sql; mobile: rest_api testing; qa: javascript rest_api sql testing; web: html_css javascript php rest_api sql";
+  if (got !== want) throw new Error(got);
+  return r;
+}, "ok");
+await expect("a visitor reads no courses", () => q(null, `select code from public.courses`), "refused:42501");
+await expect("a visitor reads no course maps", () => q(null, `select skill_id from public.course_skills`), "refused:42501");
+
+await expect("a student can't add a skill to a course", () => q(HARIZ, mapRow("BITM2113", "react")), "refused:42501");
+await expect("a student can't remove one", () => q(HARIZ, unmap("BITM2113", "javascript")), "affected:0");
+await expect("a student can't add a course", () => q(HARIZ, newCourse), "refused:42501");
+await expect("a student can't rename a course", () => q(HARIZ, `update public.courses set name = 'x' where code = 'BITM2113'`), "affected:0");
+await expect("a student can't delete a course", () => q(HARIZ, `delete from public.courses where code = 'BITM2113'`), "affected:0");
+await expect("a mentor can't change a map", () => q(MENTOR2, mapRow("BITM2113", "react")), "refused:42501");
+await expect("a coordinator who isn't approved yet can't either", () => q(COORD_NEW, mapRow("BITM2113", "react")), "refused:42501");
+
+await expect("the coordinator reads the map", () => q(COORD_OK, `select skill_id from public.course_skills`), "rows:8");
+await expect("the coordinator adds a skill to a course", () => q(COORD_OK, mapRow("BITM2113", "react")), "affected:1");
+await expect("a course teaches a skill once", () => q(COORD_OK, mapRow("BITM2113", "react")), "refused:23505");
+await expect("the coordinator removes it", () => q(COORD_OK, unmap("BITM2113", "react")), "affected:1");
+await expect("a map row is added or removed, never edited", () =>
+  q(COORD_OK, `update public.course_skills set skill_id = 'react' where course_code = 'BITM2113' and skill_id = 'php'`), "refused:42501");
+await expect("a course can only teach a skill in the catalogue", () => q(COORD_OK, mapRow("BITM2113", "cobol")), "refused:23503");
+await expect("a map row needs a real course", () => q(COORD_OK, mapRow("BITX9999", "react")), "refused:23503");
+await expect("the coordinator adds a course", () => q(COORD_OK, newCourse), "affected:1");
+await expect("a course code is capitals and digits, no spaces", () => q(COORD_OK, `insert into public.courses (code, name) values ('bitm 2113', 'x')`), "refused:23514");
+await expect("the coordinator renames it", () => q(COORD_OK, `update public.courses set name = 'Test course 2' where code = 'TEST1001'`), "affected:1");
+await expect("a corrected course code reaches its map", async () => {
+  await q(COORD_OK, mapRow("TEST1001", "react"));
+  await q(COORD_OK, `update public.courses set code = 'TEST1002' where code = 'TEST1001'`);
+  const r = await q(COORD_OK, `select skill_id from public.course_skills where course_code = 'TEST1002'`);
+  if (r.rows.length !== 1) throw new Error(JSON.stringify(r.rows));
+  return r;
+}, "ok");
+await expect("deleting a course takes its map with it", async () => {
+  await q(COORD_OK, `delete from public.courses where code = 'TEST1002'`);
+  const r = await db.query(`select 1 from public.course_skills where course_code = 'TEST1002'`);
+  if (r.rows.length) throw new Error(`${r.rows.length} row(s) left`);
+  return r;
+}, "ok");
+await expect("the admin changes a map too", async () => {
+  await q(ADMIN, mapRow("BITM2113", "react"));
+  return q(ADMIN, unmap("BITM2113", "react"));
+}, "affected:1");
+await expect("a skill a course teaches can be deleted, and it leaves the map", async () => {
+  await q(ADMIN, `insert into public.skills (id, name) values ('rust', 'Rust')`);
+  await q(COORD_OK, mapRow("BITM2113", "rust"));
+  await q(ADMIN, `delete from public.skills where id = 'rust'`);
+  const r = await db.query(`select 1 from public.course_skills where skill_id = 'rust'`);
+  if (r.rows.length) throw new Error(`${r.rows.length} row(s) left`);
+  return r;
+}, "ok");
+await expect("the map is as seeded again: 4 courses, 8 skills", async () => {
+  const r = await db.query(`select (select count(*) from public.courses)::int as courses, (select count(*) from public.course_skills)::int as skills`);
+  if (r.rows[0].courses !== 4 || r.rows[0].skills !== 8) throw new Error(JSON.stringify(r.rows[0]));
+  return r;
+}, "ok");
 
 console.log(failures ? `\n✗ ${failures} check(s) failed` : "\n✓ all checks passed");
 process.exit(failures ? 1 : 0);
