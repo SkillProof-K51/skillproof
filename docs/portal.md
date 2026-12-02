@@ -27,13 +27,16 @@ The portal (`apps/web`) is where companies, mentors, university coordinators and
 | `/mentor`, `/coordinator` | mentor, coordinator | home | shared core |
 | `/admin/skills`, `/admin/roles`, `/coordinator/course-maps`, `/reports/curriculum-gap` | admin, coordinator | **placeholders** | Module 1 · Iskandar |
 | `/company/micro-projects`, `/mentor/micro-projects` | company, mentor | project and application-count lists (read-only first build) | Module 4 · Fiona |
-| `/reports/skill-shortage` | admin, coordinator | **placeholder** | Module 5 · Azim |
+| `/admin/challenges`, `/admin/challenges/new`, `/admin/challenges/[id]` | admin | add, edit, retire and delete challenges; **Prove and go live** (the grader proves it first); **Suggest a variant (AI)** saves a draft | Module 3 · Azim |
+| `/reports/practice` | admin, coordinator | practice report: per skill, and per student × skill (attempts, pass rate, average score, days to Practised) | Module 3 · Azim |
+| `/reports/skill-shortage` | admin, coordinator | skill shortage report: each role's job-ad demand against students who are Verified, biggest gaps first | Module 5 · Azim |
+| `/p/[slug]` | anyone, signed in or not | a student's public Skill Passport (only while public, only the skills they show; not indexed) | Module 5 · Azim |
 | `/admin/programmes` | admin | **placeholder**: the faculty's real list | shared core |
 | `/kit` | anyone (dev) | every component, live | — |
 
 ## 3. Database
 
-`supabase/migrations/20261027201000_portal_accounts.sql`: `companies`, `mentors`, `coordinators`, `profiles.email`, the approval guard, sign-up for coordinators and mentors, the documents bucket. Who reads and writes what: [`data-contracts.md`](data-contracts.md). Every rule is tried offline by `pnpm db:check` (96 checks).
+`supabase/migrations/20261027201000_portal_accounts.sql`: `companies`, `mentors`, `coordinators`, `profiles.email`, the approval guard, sign-up for coordinators and mentors, the documents bucket. Who reads and writes what: [`data-contracts.md`](data-contracts.md). Every rule is tried offline by `pnpm db:check`, which every PR runs in CI. Later modules add their own tables the same way: see `data-contracts.md`.
 
 ## 4. How it's built
 
