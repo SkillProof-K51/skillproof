@@ -50,25 +50,20 @@ Update this when you finish a step. Newest at the top of each list.
 - 2026-10-16 — Repo scaffolded: pnpm workspace, `apps/web` (Next.js 16), `apps/mobile` (Expo SDK 58), AGENTS.md, CI, PR template, warm-up migration.
 
 ## Next
-- [ ] Azim: redesign: open the PR for `feat/redesign-bitepal` once PR #2 is merged (it builds on it); then `ModulePlaceholder`'s `pose` goes, after PR #3.
-- [ ] PR #2 (reference screens): a teammate reviews → merge → tag `design-v1` → team message (warm-up PRs, `/kit` → Reference screens).
-- [ ] Azim: design pass on the reference screens (his tweaks, later).
-- [ ] Everyone: clone, `pnpm install`, `pnpm dev:web` and `pnpm dev:mobile` run on your machine.
-- [ ] Everyone: warm-up PR — one screen in your module's app + one table copied from `supabase/migrations/0001_warmup_notes.sql`.
-- [ ] Everyone: plan your module's screens from the coded kit (`docs/ui.md`; every component is live at `/kit`). The [Figma file](https://www.figma.com/design/ud5OlGZF5PjMXmIRMHfQCy) mirrors the code (29 Oct) and has a proposal for your module — change it or sketch your own, but build only with the kit.
-- [ ] Azim: shared core on an iPhone (sign up, close the app, open it: still signed in; log out → Welcome), then merge.
-- [ ] Azim: apply `20261027201000_portal_accounts.sql`; Supabase Site URL + Redirect URLs ([`portal.md`](portal.md) › 5); sign up a company, a mentor and a coordinator on the portal and approve them as admin.
-- [ ] Azim: our own email sender (custom SMTP: Brevo or a Gmail app password) before Progress III — Supabase's built-in email only reaches the project's team, 2 an hour; then Confirm email back on.
-- [ ] Azim: put the portal online (Vercel) before Progress III; Site URL → its address.
-- [ ] Iskandar: OK the warm-up page's switch to the kit's Button (the web lint rule now fails on `bg-blue-600`).
-- [ ] Azim: turn Supabase's **Confirm email** back on before the Progress III demo (off while we build: the built-in email allows only a few sends an hour).
-- [ ] Insyirah: OK the Log out button added to the Profile tab (shared core, in your screen).
+*Rewritten 2 Dec (week 10). Modules finish by Sun 13 Dec (week 11); each owner's tasks are in their issue.*
+- [ ] Azim: run `20261202134335_m5_skill_supply.sql` in the SQL editor (the skill shortage report, #35).
+- [ ] Azim: first real Gemini calls on the live app: answer one Explain it challenge, and Suggest a variant in the portal (`docs/m3-challenges.md`).
+- [ ] Iskandar (#23): **PR A, Fri 4 Dec**: course ↔ skill map tables + the portal's Skills and Roles & weights pages (add / edit / delete). **PR B, Fri 11 Dec**: Course maps page + curriculum gap report. Also check the 3 Web ads added with AI in #21.
+- [ ] Insyirah (#24): fix #30 (Profile redesign, changes requested). **PR A, Fri 4 Dec**: Fit % per project, Readiness on real data, saved matches. **PR B, Fri 11 Dec**: AI roadmap (Gemini, server-side).
+- [ ] Fiona (#22): open the PR for `feat/m4-second-build`. When a rating makes a skill Verified, also insert its `evidence_items` row (`data-contracts.md` › M4 → M5). **PR B, Fri 11 Dec**: app on real data, completion report, AI first review.
+- [ ] Azim (#27) before Progress III: our own email sender (custom SMTP) and Confirm email back on · the portal online (Vercel; Site URL → its address) · Home's demo weights to match the job-ad catalogue · delete the real-looking test accounts · wake Supabase before every demo (the free plan pauses after 7 idle days).
+- [ ] Everyone, week 11: one run-through of the whole journey on real data: sign-up → challenges → Practised → project → Verified → passport.
 
 ## Ideas for later
 - M3 (Azim): a streak line on Today's challenge ("🔥 3-day streak"). Needs Module 3 to keep a daily pass log. Agreed 18 Oct; not in the first build.
 
 ## Blocked / decisions needed
-- Onboarding's aim question (internship · first job · freelance): Insyirah (M2) to agree to store it on the profile — until then it's asked but nothing saves it, and it isn't in `spec.md` › Additions yet.
 - The programme list is a placeholder (`programmes` in `supabase/seed.sql`, the same five in `lib/demo/onboarding.ts`): the faculty's real list replaces both.
 - Micro-project count at launch (Azim + Fiona).
-- Pass marks: Practised 3 × ≥ 70 % (M3), Verified ≥ 3/5 (M4), Ready ≥ 70 % (M2) — confirm.
+- Job roles 5 and 6: add two more roles or stay at 4 (Web, Data, Mobile, QA). Two more = seed rows, onboarding choices and roadmaps (shared core).
+- The real Progress I, II and III weeks: the guidebook gives three schedules (ask Dr. Farah).
