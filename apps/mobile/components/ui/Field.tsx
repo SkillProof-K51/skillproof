@@ -17,6 +17,8 @@ type Props = {
   disabled?: boolean;
   /** Makes the whole box tappable (Select). */
   onPress?: () => void;
+  /** A box for several lines of text (TextField rows): this many lines tall, text from the top. */
+  rows?: number;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   children: ReactNode;
@@ -26,9 +28,10 @@ type Props = {
  * The frame every field shares (TextField, Select): label above, the box, helper or error below.
  * Brand-blue border while focused / open, red with an error, grey when disabled.
  */
-export function FieldFrame({ label, helper, error, focused, disabled, onPress, accessibilityLabel, accessibilityHint, children }: Props) {
+export function FieldFrame({ label, helper, error, focused, disabled, onPress, rows, accessibilityLabel, accessibilityHint, children }: Props) {
   const borderColor = error ? colors.feedback.error.fg : focused ? colors.accent.brand : colors.border.default;
-  const boxStyle = [styles.box, { borderColor }, disabled && styles.disabled];
+  const tall = rows ? { height: rows * type.body.lineHeight + 2 * space.md + 2 * BORDER, alignItems: "flex-start" as const, paddingVertical: space.md } : null;
+  const boxStyle = [styles.box, { borderColor }, tall, disabled && styles.disabled];
   return (
     <View style={styles.wrap}>
       <Text variant="label">{label}</Text>

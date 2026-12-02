@@ -3,13 +3,17 @@
 // The app sends { challengeId, answer } with the student's session. This function, on the server:
 //   1. checks who is asking (their session token),
 //   2. loads the live challenge and its hidden answer key with the service role,
-//   3. grades the answer itself (_shared/grade: QuickJS sandbox · throwaway PGlite · pick check),
+//   3. grades the answer itself (_shared/grade: QuickJS sandbox · throwaway SQLite · pick check ·
+//      Gemini against the rubric for Explain it — GEMINI_API_KEY is a Supabase secret),
 //   4. saves it through public.record_attempt(), which decides pass / Practised in the database.
 // The app never sends a score and never sees the answer key (AGENTS.md rules 2, 5, 7).
 // Deploy: `supabase functions deploy grade-attempt` (docs/m3-challenges.md).
 import { createClient } from "@supabase/supabase-js";
 
-import { gradeAnswer, type AnswerKey, type ChallengeForGrading } from "../_shared/grade/index.mts";
+import { AiUnavailable, geminiJudge, gradeAnswer, type AnswerKey, type ChallengeForGrading } from "../_shared/grade/index.mts";
+
+// Google's alias for its current Flash model; set GEMINI_MODEL to pin one (docs/m3-challenges.md).
+const DEFAULT_MODEL = "gemini-flash-latest";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -46,7 +50,7 @@ Deno.serve(async (req) => {
 
   const { data: challenge, error: challengeError } = await admin
     .from("challenges")
-    .select("id, mode, language, code, options")
+    .select("id, mode, language, task, code, options")
     .eq("id", challengeId)
     .eq("status", "live")
     .maybeSingle<ChallengeForGrading>();
@@ -55,16 +59,21 @@ Deno.serve(async (req) => {
 
   const { data: key, error: keyError } = await admin
     .from("challenge_keys")
-    .select("tests, setup_sql, solution, ordered, bug_line, fix_option, hint")
+    .select("tests, setup_sql, solution, ordered, bug_line, fix_option, hint, rubric")
     .eq("challenge_id", challengeId)
     .maybeSingle<AnswerKey>();
   if (keyError) return refuse(500, keyError.message);
   if (!key) return refuse(409, "This challenge isn't ready yet: it has no answer key.");
 
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  const judge = geminiKey ? geminiJudge({ apiKey: geminiKey, model: Deno.env.get("GEMINI_MODEL") || DEFAULT_MODEL }) : undefined;
+
   let graded;
   try {
-    graded = await gradeAnswer(challenge, key, answer);
+    graded = await gradeAnswer(challenge, key, answer, judge);
   } catch (e) {
+    // the AI couldn't mark it this time: nothing is recorded, the student tries again (rule 11)
+    if (e instanceof AiUnavailable) return refuse(503, e.message);
     return refuse(422, e instanceof Error ? e.message : "This answer couldn't be graded.");
   }
 
