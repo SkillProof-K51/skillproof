@@ -171,17 +171,17 @@ const signUp = (id, email, meta) =>
   db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3::jsonb)`, [id, email, JSON.stringify(meta)]);
 
 await expect("Aina signs up as a student with her onboarding answers", () =>
-  signUp(AINA, "aina@example.com", { full_name: "Aina Sofea", role: "student", job_role_id: "web", programme_id: "software", year: 2, used_skill_ids: ["javascript", "git", "cobol"] }), "affected:1");
+  signUp(AINA, "aina@example.com", { full_name: "Aina Sofea", role: "student", job_role_id: "web", programme_id: "software", year: 2, used_skill_ids: ["javascript", "git", "cobol"], aim: "internship" }), "affected:1");
 await expect("her profile: student, active, her name", async () => {
   const r = await db.query(`select role, status, full_name from public.profiles where id = $1`, [AINA]);
   const p = r.rows[0];
   if (p?.role !== "student" || p.status !== "active" || p.full_name !== "Aina Sofea") throw new Error(JSON.stringify(p));
   return r;
 }, "ok");
-await expect("her student profile: web, software, year 2, unknown skill 'cobol' dropped", async () => {
-  const r = await db.query(`select job_role_id, programme_id, year, used_skill_ids from public.student_profiles where id = $1`, [AINA]);
+await expect("her student profile: web, software, year 2, aim internship, unknown skill 'cobol' dropped", async () => {
+  const r = await db.query(`select job_role_id, programme_id, year, used_skill_ids, aim from public.student_profiles where id = $1`, [AINA]);
   const s = r.rows[0];
-  if (s?.job_role_id !== "web" || s.programme_id !== "software" || s.year !== 2 || s.used_skill_ids.join() !== "git,javascript") throw new Error(JSON.stringify(s));
+  if (s?.job_role_id !== "web" || s.programme_id !== "software" || s.year !== 2 || s.used_skill_ids.join() !== "git,javascript" || s.aim !== "internship") throw new Error(JSON.stringify(s));
   return r;
 }, "ok");
 await expect("Hariz signs up with no metadata → student, name from the email, empty answers", async () => {
@@ -190,11 +190,11 @@ await expect("Hariz signs up with no metadata → student, name from the email, 
   if (r.rows[0]?.full_name !== "hariz" || r.rows[0].job_role_id !== null) throw new Error(JSON.stringify(r.rows));
   return r;
 }, "ok");
-await expect("bad answers are dropped, not trusted (role 'ghost', year 9)", async () => {
+await expect("bad answers are dropped, not trusted (role 'ghost', year 9, aim 'astronaut')", async () => {
   const id = "55555555-5555-4555-8555-555555555555";
-  await signUp(id, "x@example.com", { full_name: "X", job_role_id: "ghost", programme_id: "nope", year: 9 });
-  const r = await db.query(`select job_role_id, programme_id, year from public.student_profiles where id = $1`, [id]);
-  if (r.rows[0].job_role_id !== null || r.rows[0].programme_id !== null || r.rows[0].year !== null) throw new Error(JSON.stringify(r.rows));
+  await signUp(id, "x@example.com", { full_name: "X", job_role_id: "ghost", programme_id: "nope", year: 9, aim: "astronaut" });
+  const r = await db.query(`select job_role_id, programme_id, year, aim from public.student_profiles where id = $1`, [id]);
+  if (r.rows[0].job_role_id !== null || r.rows[0].programme_id !== null || r.rows[0].year !== null || r.rows[0].aim !== null) throw new Error(JSON.stringify(r.rows));
   await db.query(`delete from auth.users where id = $1`, [id]);
   return r;
 }, "ok");

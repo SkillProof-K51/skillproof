@@ -24,7 +24,7 @@ export type OnboardingAnswers = {
   used: string[];
 };
 
-// What a student can aim for. Asked, but not saved until Module 2 agrees to keep it on the profile.
+// What a student can aim for. Saved on the profile at sign-up (student_profiles.aim); the ids match its check.
 const AIMS: Aim[] = [
   { id: "internship", label: "An internship", description: "For my industrial training" },
   { id: "first_job", label: "My first job", description: "After I graduate" },
