@@ -13,6 +13,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { AiUnavailable, gradeAnswer } from "../supabase/functions/_shared/grade/index.mts";
 import { explainPrompt } from "../supabase/functions/_shared/grade/explain.mts";
 import { proveChallenge } from "../supabase/functions/_shared/grade/prove.mts";
+import { shortageReport } from "../apps/web/src/lib/shortage.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite();
@@ -126,9 +127,10 @@ noPolicy.length === 0 ? ok("every public table has at least one policy") : fail(
 const definers = await db.query(`
   select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef order by 1`);
-// The one exception, by name: public_passport() is how a signed-out visitor reads a public passport
-// (M5). It has no table rights to lean on, so it runs as the owner and returns only what it picks.
-const PUBLIC_DEFINERS = ["public_passport"];
+// The exceptions, by name (both M5): public_passport() is how a signed-out visitor reads a public
+// passport, and skill_supply() gives admins and coordinators totals without reading students' rows.
+// Each runs as the owner, checks who is asking, and returns only what it picks.
+const PUBLIC_DEFINERS = ["public_passport", "skill_supply"];
 const strayDefiners = definers.rows.map((r) => r.proname).filter((n) => !PUBLIC_DEFINERS.includes(n));
 strayDefiners.length === 0 ? ok(`no definer function in public except ${PUBLIC_DEFINERS.join(", ")} (they belong in private)`) : fail(`definer in public: ${strayDefiners.join(", ")}`);
 
@@ -729,6 +731,65 @@ await expect("a student's report is only their own", async () => {
 }, "ok");
 await expect("a company reads no report", () => q(CO, `select * from public.practice_report()`), "rows:0");
 await expect("a visitor can't run the report", () => q(null, `select * from public.practice_report()`), "refused:42501");
+
+console.log("\nModule 5 skill shortage (supply counts, and the score):");
+// web roadmap: 6 skills. Nur and Danial aim at web; Danial is Verified in SQL (above).
+const supply = (uid) => q(uid, `select * from public.skill_supply()`);
+await expect("the admin reads one row per role × roadmap skill (19)", () => supply(ADMIN), "rows:19");
+await expect("Web × SQL: the totals match the students aiming at Web (Danial Verified)", async () => {
+  const r = await q(ADMIN, `select students, verified, practised from public.skill_supply() where job_role_id = 'web' and skill_id = 'sql'`);
+  const want = await db.query(`
+    select count(*)::int as students,
+           count(*) filter (where ss.status = 'verified')::int as verified,
+           count(*) filter (where ss.status = 'practised')::int as practised
+    from public.student_profiles sp join public.profiles p on p.id = sp.id and p.role = 'student' and p.status = 'active'
+    left join public.student_skills ss on ss.student_id = sp.id and ss.skill_id = 'sql'
+    where sp.job_role_id = 'web'`);
+  if (JSON.stringify(r.rows[0]) !== JSON.stringify(want.rows[0]) || r.rows[0].verified < 1) throw new Error(JSON.stringify({ got: r.rows, want: want.rows }));
+  return r;
+}, "ok");
+await expect("a coordinator reads the same totals", async () => {
+  const a = await supply(ADMIN);
+  const c = await supply(COORD2);
+  if (JSON.stringify(a.rows) !== JSON.stringify(c.rows)) throw new Error("different totals");
+  return c;
+}, "ok");
+await expect("no student id or name leaves skill_supply()", async () => {
+  const text = JSON.stringify((await supply(ADMIN)).rows);
+  if ([NUR, DAN, "Nur Aisyah", "Danial"].some((x) => text.includes(x))) throw new Error("leaks a student");
+  return { rows: [] };
+}, "ok");
+await expect("a student can't read the supply totals", () => supply(NUR), "refused:42501");
+await expect("a company can't read the supply totals", () => supply(CO), "refused:42501");
+await expect("a visitor can't read the supply totals", () => supply(null), "refused:42501");
+
+const row = (role, skill, weight, students, verified, practised = 0) => ({ job_role_id: role, role, skill_id: skill, skill, position: 1, weight, students, verified, practised });
+await expect("the score: weight 25, 20% Verified → shortage 20; weight 15, 0% → 15; role gap = the sum", async () => {
+  const r = shortageReport([row("web", "HTML", 25, 10, 2), row("web", "PHP", 15, 10, 0), row("web", "SQL", 60, 10, 10)]);
+  const web = r.roles[0];
+  const html = web.skills.find((s) => s.skill === "HTML");
+  if (html.shortage !== 20 || html.verifiedShare !== 20 || web.skills.find((s) => s.skill === "PHP").shortage !== 15 || web.skills.find((s) => s.skill === "SQL").shortage !== 0 || web.gap !== 35) throw new Error(JSON.stringify(web));
+  if (r.biggest[0].skill !== "HTML") throw new Error("not biggest first");
+  return { rows: [] };
+}, "ok");
+await expect("no students aiming at a role → every skill short by its full weight (gap 100)", async () => {
+  const r = shortageReport([row("qa", "Testing", 60, 0, 0), row("qa", "SQL", 40, 0, 0)]);
+  if (r.roles[0].gap !== 100 || r.roles[0].skills[0].verifiedShare !== 0) throw new Error(JSON.stringify(r.roles[0]));
+  return { rows: [] };
+}, "ok");
+await expect("Practised is shown, never counted as supply", async () => {
+  const a = shortageReport([row("web", "React", 50, 4, 1, 0)]).biggest[0];
+  const b = shortageReport([row("web", "React", 50, 4, 1, 3)]).biggest[0];
+  if (a.shortage !== b.shortage || b.practised !== 3 || a.shortage !== 38) throw new Error(JSON.stringify({ a, b }));
+  return { rows: [] };
+}, "ok");
+await expect("with nobody Verified, each role's gap is the sum of its weights (100 on the seed; Web's was changed above)", async () => {
+  const rows = (await supply(ADMIN)).rows.map((x) => ({ ...x, verified: 0 }));
+  const report = shortageReport(rows);
+  const bad = report.roles.filter((r) => r.gap !== rows.filter((x) => x.job_role_id === r.roleId).reduce((t, x) => t + x.weight, 0));
+  if (report.roles.length !== 4 || bad.length) throw new Error(JSON.stringify(bad));
+  return { rows: [] };
+}, "ok");
 
 console.log("\nModule 3 content (every live challenge, graded by the real grader):");
 const live = await db.query(`
