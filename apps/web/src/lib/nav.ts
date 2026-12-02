@@ -1,7 +1,7 @@
 import type { Role } from "./account";
 
 /** Icons by name, so the server can describe the menu and the (client) sidebar draws it. */
-export type IconKey = "approvals" | "skills" | "roles" | "programmes" | "gap" | "shortage" | "practice" | "challenges" | "home" | "courses" | "company" | "projects";
+export type IconKey = "approvals" | "accounts" | "skills" | "roles" | "programmes" | "gap" | "shortage" | "practice" | "challenges" | "home" | "courses" | "company" | "projects";
 export type NavItem = { href: string; label: string; icon: IconKey; /** The module whose page this is, e.g. "M1". */ module?: string };
 export type NavGroup = { label?: string; items: NavItem[] };
 
@@ -19,7 +19,13 @@ export function navFor(role: Role): NavGroup[] {
   switch (role) {
     case "admin":
       return [
-        { label: "Accounts", items: [{ href: "/admin/approvals", label: "Approvals", icon: "approvals" }] },
+        {
+          label: "Accounts",
+          items: [
+            { href: "/admin/approvals", label: "Approvals", icon: "approvals" },
+            { href: "/admin/accounts", label: "All accounts", icon: "accounts" },
+          ],
+        },
         {
           label: "Catalogue",
           items: [

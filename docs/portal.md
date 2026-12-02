@@ -23,6 +23,7 @@ The portal (`apps/web`) is where companies, mentors, university coordinators and
 | `/sign-in`, `/register/*`, `/forgot-password`, `/reset-password` | anyone | sign in, register, reset a password (the app's reset link opens here too) | shared core |
 | `/waiting` | a waiting / rejected company or coordinator | the status; a company uploads its document | shared core |
 | `/admin/approvals` | admin | companies and coordinators waiting: view the document, approve, reject | shared core |
+| `/admin/accounts` | admin | every account, read-only, in tabs: companies (status, mentor count), mentors (their company), coordinators, students (target role, programme), admins | shared core |
 | `/company` | company | join code, mentors, details | shared core |
 | `/mentor`, `/coordinator` | mentor, coordinator | home | shared core |
 | `/admin/skills`, `/admin/roles`, `/coordinator/course-maps`, `/reports/curriculum-gap` | admin, coordinator | **placeholders** | Module 1 · Iskandar |
