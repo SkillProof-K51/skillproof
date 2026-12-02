@@ -13,14 +13,18 @@ type Props = {
   onShare: () => void;
   /** Opens the QR code sheet (Azim's addition, 19 Oct). */
   onShowQr: () => void;
+  /** A new link; the old one and its QR code stop working (the screen confirms first). */
+  onNewLink: () => void;
+  /** Deletes the link and makes the passport private (the screen confirms first). */
+  onDeleteLink: () => void;
 };
 
 /**
  * Who can see the passport: the public switch; when public, which skills are shown, the screen's
- * one strong button (Share link) and the QR code for face to face. Private = just the switch — it
- * is the way forward.
+ * one strong button (Share link), the QR code for face to face, then the link itself: a new one
+ * (if it went somewhere it shouldn't) or none. Private = just the switch — it is the way forward.
  */
-export function SharingCard({ isPublic, shownCount, total, onTogglePublic, onChooseSkills, onShare, onShowQr }: Props) {
+export function SharingCard({ isPublic, shownCount, total, onTogglePublic, onChooseSkills, onShare, onShowQr, onNewLink, onDeleteLink }: Props) {
   return (
     <Card style={styles.card}>
       <Switch
@@ -42,6 +46,19 @@ export function SharingCard({ isPublic, shownCount, total, onTogglePublic, onCho
             <Button label="Share link" icon="share" block onPress={onShare} />
             <Button label="Show QR code" icon="qr" variant="secondary" block onPress={onShowQr} />
           </View>
+          <Divider />
+          <ListRow
+            title="New link"
+            subtitle="Your old link and QR code stop working"
+            leading={<IconBadge icon="retry" tone="grey" />}
+            onPress={onNewLink}
+          />
+          <ListRow
+            title="Delete link"
+            subtitle="Your public page is gone and the passport is private"
+            leading={<IconBadge icon="x-circle" tone="grey" />}
+            onPress={onDeleteLink}
+          />
         </>
       ) : null}
     </Card>

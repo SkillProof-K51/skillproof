@@ -17,8 +17,10 @@
 --     next migration (rule 11).
 
 -- private.is_coordinator(): an active coordinator is calling. Definer so a policy can read profiles
--- whoever is signed in. Policies need EXECUTE, not schema usage.
-create function private.is_coordinator()
+-- whoever is signed in. Policies need EXECUTE, not schema usage. Module 3's
+-- 20261202125709_m3_challenge_admin_and_report.sql creates this same function; `create or replace`
+-- with that body keeps this file working whether or not that one has been run on the project yet.
+create or replace function private.is_coordinator()
 returns boolean
 language sql
 stable

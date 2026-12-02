@@ -9,22 +9,24 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   name: string;
-  /** The public link, without https:// (the code itself opens the full URL). */
+  /** The public link as shown, without https:// */
   link: string;
+  /** The full address the code opens. */
+  url: string;
 };
 
 /**
  * The passport's QR code, for showing face to face — a career fair, an interview (Azim's
  * addition, 19 Oct). A scan opens the public passport: only reachable while it is public.
  */
-export function QrSheet({ visible, onClose, name, link }: Props) {
+export function QrSheet({ visible, onClose, name, link, url }: Props) {
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Your passport QR code">
       <Text variant="small" color="secondary">
         Anyone who scans it opens your public passport, with the skills you show.
       </Text>
       <View style={styles.card} accessibilityLabel={`QR code for ${name}'s passport, ${link}`}>
-        <QrCode value={`https://${link}`} size={QR} accessibilityLabel={`QR code for ${link}`} />
+        <QrCode value={url} size={QR} accessibilityLabel={`QR code for ${link}`} />
         <Text variant="heading" align="center">
           {name}
         </Text>

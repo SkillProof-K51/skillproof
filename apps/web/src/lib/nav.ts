@@ -1,7 +1,7 @@
 import type { Role } from "./account";
 
 /** Icons by name, so the server can describe the menu and the (client) sidebar draws it. */
-export type IconKey = "approvals" | "skills" | "roles" | "programmes" | "gap" | "shortage" | "home" | "courses" | "company" | "projects";
+export type IconKey = "approvals" | "skills" | "roles" | "programmes" | "gap" | "shortage" | "practice" | "challenges" | "home" | "courses" | "company" | "projects";
 export type NavItem = { href: string; label: string; icon: IconKey; /** The module whose page this is, e.g. "M1". */ module?: string };
 export type NavGroup = { label?: string; items: NavItem[] };
 
@@ -10,6 +10,7 @@ const REPORTS: NavGroup = {
   items: [
     { href: "/reports/curriculum-gap", label: "Curriculum gap", icon: "gap", module: "M1" },
     { href: "/reports/skill-shortage", label: "Skill shortage", icon: "shortage", module: "M5" },
+    { href: "/reports/practice", label: "Practice", icon: "practice", module: "M3" },
   ],
 };
 
@@ -27,6 +28,7 @@ export function navFor(role: Role): NavGroup[] {
             { href: "/admin/programmes", label: "Programmes", icon: "programmes" },
           ],
         },
+        { label: "Practice", items: [{ href: "/admin/challenges", label: "Challenges", icon: "challenges", module: "M3" }] },
         REPORTS,
       ];
     case "coordinator":

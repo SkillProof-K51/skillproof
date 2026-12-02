@@ -17,6 +17,8 @@ export type ChallengeForGrading = {
   id: string;
   mode: "run" | "pick" | "query" | "explain";
   language: string;
+  /** What the student is asked (Explain it: the question the AI grades against). */
+  task: string;
   code: string;
   options: string[];
 };
@@ -33,6 +35,8 @@ export type AnswerKey = {
   bug_line: number | null;
   fix_option: number | null;
   hint: string;
+  /** explain: the points the answer should make, weights adding up to 100. */
+  rubric: { point: string; weight: number }[];
 };
 
 /** A `pick` answer: the line the student tapped (1-based) and the fix they chose (0-based). */

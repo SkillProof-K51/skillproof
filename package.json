@@ -9,7 +9,7 @@
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm --filter web build",
     "check": "pnpm lint && pnpm typecheck && pnpm db:check && pnpm build",
-    "db:check": "node scripts/db-check.mjs"
+    "db:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db-check.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.11",
