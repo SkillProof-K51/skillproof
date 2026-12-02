@@ -1,6 +1,7 @@
 import { demoRoles } from "./demo/auth";
 import { demoHome } from "./demo/home";
-import { getPassportData, passportBadges } from "./passport";
+import { demoPassport } from "./demo/passport";
+import { passportBadges } from "./passport";
 import { isTestMode } from "./testMode";
 import { readiness, isReady } from "./fitEngine";
 
@@ -26,8 +27,8 @@ export type ProfileData = {
 export function getProfileData(): ProfileData | null {
   if (!isTestMode) return null;
 
-  const passport = getPassportData();
-  if (!passport) return null;
+  // TEST MODE only (above), so the demo passport; getPassportData() is async since M5 read real data
+  const passport = demoPassport;
 
   const role = demoRoles.find((item) => item.id === "web");
 
