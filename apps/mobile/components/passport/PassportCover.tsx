@@ -39,7 +39,7 @@ export function PassportCover({ student, verified, practised, share }: Props) {
         {share.isPublic ? "Public link" : "Private"}
       </Text>
       <Text variant="bodyStrong" color="inverse" selectable={share.isPublic}>
-        {share.isPublic ? share.link : "Only you can see your passport"}
+        {share.isPublic && share.link ? share.link : "Only you can see your passport"}
       </Text>
     </Card>
   );

@@ -7,7 +7,7 @@ import { BottomSheet, Button, Checkbox, Text } from "../ui";
 type Props = {
   visible: boolean;
   skills: PassportSkill[];
-  /** The skills ticked right now — a draft the screen keeps until Save. */
+  /** The ids of the skills ticked right now — a draft the screen keeps until Save. */
   value: string[];
   onChange: (shown: string[]) => void;
   onSave: () => void;
@@ -16,7 +16,7 @@ type Props = {
 
 /** Pick the skills on the public passport: one tick box per skill, then Save. A controlled sheet. */
 export function ShownSkillsSheet({ visible, skills, value, onChange, onSave, onClose }: Props) {
-  const toggle = (skill: string) => onChange(value.includes(skill) ? value.filter((s) => s !== skill) : [...value, skill]);
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((s) => s !== id) : [...value, id]);
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Skills on your public passport">
       <Text variant="small" color="secondary">
@@ -25,9 +25,9 @@ export function ShownSkillsSheet({ visible, skills, value, onChange, onSave, onC
       <View style={styles.list}>
         {skills.map((s) => (
           <Checkbox
-            key={s.skill}
-            checked={value.includes(s.skill)}
-            onChange={() => toggle(s.skill)}
+            key={s.id}
+            checked={value.includes(s.id)}
+            onChange={() => toggle(s.id)}
             label={s.skill}
             description={s.status === "verified" ? "Verified by a mentor" : "Practised in challenges"}
           />
