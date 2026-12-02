@@ -1,0 +1,9 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.117.3",
+    "sql.js/dist/sql-wasm-inline.js": "npm:sql.js@1.16.0/dist/sql-wasm-inline.js",
+    "sql.js": "npm:@types/sql.js@1.4.9",
+    "quickjs-emscripten-core": "npm:quickjs-emscripten-core@0.32.0",
+    "@jitl/quickjs-singlefile-mjs-release-sync": "npm:@jitl/quickjs-singlefile-mjs-release-sync@0.32.0"
+  }
+}

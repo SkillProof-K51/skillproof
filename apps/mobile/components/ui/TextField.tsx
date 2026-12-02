@@ -20,6 +20,8 @@ type Props = Omit<TextInputProps, "style" | "secureTextEntry" | "placeholderText
   icon?: IconName;
   /** To move focus here from the field before (returnKeyType="next" + onSubmitEditing). */
   ref?: Ref<TextInputInstance>;
+  /** Several lines of text (an explanation, a message): the box is this many lines tall. */
+  rows?: number;
 };
 
 /**
@@ -27,17 +29,19 @@ type Props = Omit<TextInputProps, "style" | "secureTextEntry" | "placeholderText
  * brand-blue border while focused, red with an error. Pass any TextInput prop
  * (keyboardType, autoCapitalize, autoComplete…). For a choice from a list, use <Select>.
  */
-export function TextField({ label, helper, error, secure, icon, editable = true, ref, ...input }: Props) {
+export function TextField({ label, helper, error, secure, icon, editable = true, ref, rows, ...input }: Props) {
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(!!secure);
   return (
-    <FieldFrame label={label} helper={helper} error={error} focused={focused} disabled={!editable}>
+    <FieldFrame label={label} helper={helper} error={error} focused={focused} disabled={!editable} rows={rows}>
       {icon ? <Icon name={icon} size={ICON} color={focused ? colors.accent.brand : colors.icon.default} /> : null}
       <TextInput
         {...input}
         ref={ref}
         editable={editable}
         secureTextEntry={hidden}
+        multiline={!!rows}
+        textAlignVertical={rows ? "top" : undefined}
         placeholderTextColor={colors.text.secondary}
         accessibilityLabel={input.accessibilityLabel ?? label}
         onFocus={(e) => {
@@ -48,7 +52,7 @@ export function TextField({ label, helper, error, secure, icon, editable = true,
           setFocused(false);
           input.onBlur?.(e);
         }}
-        style={styles.input}
+        style={[styles.input, rows ? styles.tall : null]}
       />
       {secure ? (
         <Pressable onPress={() => setHidden((h) => !h)} hitSlop={8} accessibilityRole="button" accessibilityLabel={hidden ? "Show password" : "Hide password"}>
@@ -71,4 +75,5 @@ const styles = StyleSheet.create({
     // only lists solid/dotted/dashed; the web renderer passes "none" through as CSS.
     outlineStyle: "none" as unknown as "solid",
   },
+  tall: { alignSelf: "stretch", lineHeight: type.body.lineHeight },
 });

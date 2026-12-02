@@ -1,4 +1,7 @@
+import { FunctionsHttpError } from "@supabase/supabase-js";
+
 import { demoChallenges, demoDetails, demoResults } from "./demo/challenges";
+import { supabase } from "./supabase";
 import { isTestMode } from "./testMode";
 
 /**
@@ -6,6 +9,13 @@ import { isTestMode } from "./testMode";
  * Explain it is graded by AI against our rubric.
  */
 export type ChallengeKind = "fix_bug" | "sql_live" | "explain_it";
+
+/**
+ * How the answer is given and checked (public.challenges.mode): run = edit JavaScript, hidden tests
+ * run it · pick = tap the buggy line, pick the fix · query = write SQL, run on a throwaway copy ·
+ * explain = write an explanation, graded by AI against the challenge's rubric.
+ */
+export type AnswerMode = "run" | "pick" | "query" | "explain";
 
 /** One challenge per day, picked by Module 3. */
 export type TodaysChallenge = {
@@ -78,34 +88,210 @@ export type ChallengeDetail = Challenge & {
   preview: string[];
   /** The skill's passes so far, out of the passes that make it Practised. */
   progress: SkillProgress;
+  /** How to answer it (real data only: TEST MODE jumps straight to a demo result). */
+  answer?: { mode: AnswerMode; language: string; code: string; options: string[] };
 };
 
-/**
- * Returns the Challenges data, or null when there is nothing to show yet.
- * TODO (Module 3, weeks 7–11): read challenges and attempts from Supabase; keep the demo branch
- * behind the TEST MODE flag only.
- */
-export function getChallengesData(): ChallengesData | null {
-  return isTestMode ? demoChallenges : null;
-}
+/** The fewest words an Explain it answer needs; the grader on the server refuses fewer (same number). */
+export const EXPLAIN_MIN_WORDS = 8;
 
-/**
- * The result of one attempt (the student's best for that challenge), or null when there is none.
- * TODO (Module 3, weeks 7–11): read the attempt from Supabase.
- */
-export function getChallengeResult(challengeId: string): ChallengeResult | null {
-  return isTestMode ? (demoResults[challengeId] ?? null) : null;
-}
-
-/**
- * One challenge's page, or null when there is no such challenge.
- * TODO (Module 3, weeks 7–11): read the challenge and the student's best attempt from Supabase.
- */
-export function getChallengeDetail(challengeId: string): ChallengeDetail | null {
-  return isTestMode ? (demoDetails[challengeId] ?? null) : null;
-}
+/** How many words an explanation has so far. */
+export const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /** "1 more to Practised" / "3 more to Practised". */
 export function toPractisedLabel(s: SkillProgress): string {
   return `${s.of - s.passed} more to Practised`;
+}
+
+// ─── real data ────────────────────────────────────────────────────────────────────────────────
+
+type Row = {
+  id: string;
+  title: string;
+  task: string;
+  kind: ChallengeKind;
+  mode: AnswerMode;
+  language: string;
+  code: string;
+  options: string[];
+  minutes: number;
+  skill_id: string;
+  skills: { name: string } | null;
+};
+
+type Board = {
+  passMark: number;
+  of: number;
+  rows: Row[];
+  best: Map<string, { score: number; passed: boolean }>;
+  passes: Map<string, number>;
+  done: Set<string>; // skills already Practised or Verified
+};
+
+const failed = (what: string, e: { message: string } | null) => {
+  if (e) throw new Error(`Couldn’t load ${what}: ${e.message}`);
+};
+
+async function studentId(): Promise<string> {
+  const { data, error } = await supabase().auth.getUser();
+  if (error || !data.user) throw new Error("Log in to see your challenges.");
+  return data.user.id;
+}
+
+/** Everything the challenge screens show, in one round trip of parallel reads. */
+async function loadBoard(): Promise<Board> {
+  const db = supabase();
+  const me = await studentId();
+  const [rules, challenges, attempts, passes, statuses] = await Promise.all([
+    db.rpc("challenge_rules").single<{ pass_mark: number; passes_to_practise: number }>(),
+    db.from("challenges").select("id, title, task, kind, mode, language, code, options, minutes, skill_id, skills(name)").eq("status", "live").order("id"),
+    db.from("attempts").select("challenge_id, score, passed").eq("student_id", me),
+    db.rpc("skill_passes", { p_student: me }),
+    db.from("student_skills").select("skill_id, status").eq("student_id", me),
+  ]);
+  failed("the rules", rules.error);
+  failed("challenges", challenges.error);
+  failed("your attempts", attempts.error);
+  failed("your passes", passes.error);
+  failed("your skills", statuses.error);
+
+  const best = new Map<string, { score: number; passed: boolean }>();
+  for (const a of (attempts.data ?? []) as { challenge_id: string; score: number; passed: boolean }[]) {
+    const was = best.get(a.challenge_id);
+    if (!was || a.score > was.score) best.set(a.challenge_id, { score: a.score, passed: a.passed || !!was?.passed });
+    else if (a.passed) was.passed = true;
+  }
+  return {
+    passMark: rules.data!.pass_mark,
+    of: rules.data!.passes_to_practise,
+    rows: (challenges.data ?? []) as unknown as Row[],
+    best,
+    passes: new Map(((passes.data ?? []) as { skill_id: string; passed: number }[]).map((p) => [p.skill_id, p.passed])),
+    done: new Set(((statuses.data ?? []) as { skill_id: string; status: string }[]).filter((s) => s.status !== "not_yet").map((s) => s.skill_id)),
+  };
+}
+
+const skillName = (r: Row) => r.skills?.name ?? r.skill_id;
+const progressOf = (b: Board, r: Row): SkillProgress => ({ skill: skillName(r), passed: Math.min(b.passes.get(r.skill_id) ?? 0, b.of), of: b.of });
+const asChallenge = (b: Board, r: Row): Challenge => ({ id: r.id, title: r.title, skill: skillName(r), kind: r.kind, minutes: r.minutes, best: b.best.get(r.id) });
+
+/** Skills still on their way to Practised, closest first; the next challenge comes from the first. */
+function boardToData(b: Board): ChallengesData {
+  const open = b.rows.filter((r) => !b.done.has(r.skill_id));
+  const skills = [...new Set(open.map((r) => r.skill_id))]
+    .map((id) => progressOf(b, open.find((r) => r.skill_id === id)!))
+    .sort((x, y) => y.passed - x.passed || x.skill.localeCompare(y.skill));
+  const rank = (r: Row) => skills.findIndex((s) => s.skill === skillName(r));
+  const notPassed = open.filter((r) => !b.best.get(r.id)?.passed).sort((x, y) => rank(x) - rank(y));
+  const next = notPassed[0];
+  const today: TodaysChallenge | null = next
+    ? { id: next.id, title: next.title, preview: next.code.split("\n").slice(0, 4), ...progressOf(b, next), minutes: next.minutes }
+    : null;
+  const rest = b.rows.filter((r) => r.id !== next?.id);
+  const ordered = [...rest.filter((r) => !b.best.get(r.id)?.passed), ...rest.filter((r) => b.best.get(r.id)?.passed)];
+  return { passesToPractise: b.of, today, inProgress: skills, challenges: ordered.map((r) => asChallenge(b, r)) };
+}
+
+// The attempt just graded, so the Result screen shows it (with "now Practised") without a reload.
+const fresh = new Map<string, ChallengeResult>();
+
+// ─── what the screens call ────────────────────────────────────────────────────────────────────
+
+/** The Challenges tab's data, or null when there is nothing to show yet. */
+export async function getChallengesData(): Promise<ChallengesData | null> {
+  if (isTestMode) return demoChallenges;
+  const board = await loadBoard();
+  return board.rows.length ? boardToData(board) : null;
+}
+
+/** One challenge's page, or null when there is no such live challenge. */
+export async function getChallengeDetail(challengeId: string): Promise<ChallengeDetail | null> {
+  if (isTestMode) return demoDetails[challengeId] ?? null;
+  const board = await loadBoard();
+  const r = board.rows.find((x) => x.id === challengeId);
+  if (!r) return null;
+  return {
+    ...asChallenge(board, r),
+    task: r.task,
+    preview: r.code.split("\n"),
+    progress: progressOf(board, r),
+    answer: { mode: r.mode, language: r.language, code: r.code, options: r.options },
+  };
+}
+
+/**
+ * The result to show for a challenge: the attempt just graded (`justNow`), else the student's
+ * latest one. null when there is none.
+ */
+export async function getChallengeResult(challengeId: string, justNow = false): Promise<ChallengeResult | null> {
+  if (isTestMode) return demoResults[challengeId] ?? null;
+  if (justNow && fresh.has(challengeId)) return fresh.get(challengeId)!;
+  const db = supabase();
+  const me = await studentId();
+  const [board, latest] = await Promise.all([
+    loadBoard(),
+    db.from("attempts").select("score, passed, checks, feedback").eq("student_id", me).eq("challenge_id", challengeId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  failed("your result", latest.error);
+  const r = board.rows.find((x) => x.id === challengeId);
+  if (!r || !latest.data) return null;
+  const a = latest.data as Pick<ChallengeResult, "score" | "passed" | "checks"> & { feedback: ChallengeResult["feedback"] | null };
+  return {
+    challengeId,
+    title: r.title,
+    skill: skillName(r),
+    kind: r.kind,
+    score: a.score,
+    passMark: board.passMark,
+    passed: a.passed,
+    progress: progressOf(board, r),
+    nowPractised: false,
+    checks: a.checks,
+    feedback: a.feedback ?? undefined,
+  };
+}
+
+/** A `pick` answer as the grader reads it: the tapped line (1-based) and the chosen fix. */
+export const pickAnswer = (line: number, option: number) => JSON.stringify({ line, option });
+
+/**
+ * Sends an answer to the grader (the grade-attempt Edge Function) and returns the graded result.
+ * The score, pass and Practised are decided on the server; the app only shows them (rules 2, 7).
+ */
+export async function submitAttempt(challenge: ChallengeDetail, answer: string): Promise<ChallengeResult> {
+  if (isTestMode) throw new Error("TEST MODE: answers aren’t graded. Turn TEST MODE off to try a real challenge.");
+  const { data, error } = await supabase().functions.invoke("grade-attempt", { body: { challengeId: challenge.id, answer } });
+  if (error) {
+    let message = error.message;
+    if (error instanceof FunctionsHttpError) {
+      const body = (await error.context.json().catch(() => null)) as { error?: string } | null;
+      if (body?.error) message = body.error;
+    }
+    throw new Error(message);
+  }
+  const g = data as {
+    score: number;
+    passed: boolean;
+    pass_mark: number;
+    passes: number;
+    of: number;
+    now_practised: boolean;
+    checks: ChallengeResult["checks"];
+    feedback: ChallengeResult["feedback"] | null;
+  };
+  const result: ChallengeResult = {
+    challengeId: challenge.id,
+    title: challenge.title,
+    skill: challenge.skill,
+    kind: challenge.kind,
+    score: g.score,
+    passMark: g.pass_mark,
+    passed: g.passed,
+    progress: { skill: challenge.skill, passed: g.passes, of: g.of },
+    nowPractised: g.now_practised,
+    checks: g.checks,
+    feedback: g.feedback ?? undefined,
+  };
+  fresh.set(challenge.id, result);
+  return result;
 }
