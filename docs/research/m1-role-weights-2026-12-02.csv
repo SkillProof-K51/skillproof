@@ -1,0 +1,20 @@
+Role ID,Role,Skill ID,Skill name,PR 21 weight,Evidence status,Documented by courses,Review note
+web,Web Developer,html_css,HTML and CSS,25,Documented,BITM2113,
+web,Web Developer,javascript,JavaScript,20,Documented,BITM2113,
+web,Web Developer,sql,SQL,15,Documented,BITP3363,Week 1 lab is labelled ERD and SQL; verify its scope and delivery.
+web,Web Developer,php,PHP,15,Documented,BITM2113,
+web,Web Developer,rest_api,REST APIs,17,Documented,BITP3453,
+web,Web Developer,react,React,8,Not confirmed,,Not found in these four sources; not proof it is absent from the curriculum.
+data,Data Analyst,excel,Excel,24,Not confirmed,,Not found in these four sources; not proof it is absent from the curriculum.
+data,Data Analyst,sql,SQL,25,Documented,BITP3363,Week 1 lab is labelled ERD and SQL; verify its scope and delivery.
+data,Data Analyst,data_vis,Data visualisation,35,Documented,BITP3363,
+data,Data Analyst,python,Python,16,Not confirmed,,Not found in these four sources; not proof it is absent from the curriculum.
+mobile,Mobile Developer,git,Git,25,Not confirmed,,Not found in these four sources; not proof it is absent from the curriculum.
+mobile,Mobile Developer,react_native,React Native,20,Not confirmed,,Android and Kotlin do not establish that React Native is taught.
+mobile,Mobile Developer,rest_api,REST APIs,35,Documented,BITP3453,
+mobile,Mobile Developer,testing,Testing,20,Documented,BITP3453; BITP3253,
+qa,QA Engineer,testing,Testing,32,Documented,BITP3453; BITP3253,
+qa,QA Engineer,sql,SQL,13,Documented,BITP3363,Week 1 lab is labelled ERD and SQL; verify its scope and delivery.
+qa,QA Engineer,javascript,JavaScript,8,Documented,BITM2113,
+qa,QA Engineer,test_automation,Test automation,26,Needs verification,,BITP3253 mentions test scripts and tools but does not state whether scripts are automated.
+qa,QA Engineer,rest_api,REST APIs,21,Documented,BITP3453,
