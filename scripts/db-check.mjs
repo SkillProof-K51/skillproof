@@ -342,6 +342,12 @@ const LOCKED_PROJECT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const DRAFT_PROJECT = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const OTHER_PROJECT = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const APPLICATION = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const NOT_YET_PROJECT = "12121212-1212-4121-8121-121212121212";
+const DELIVERABLE = "13131313-1313-4131-8131-131313131313";
+const RESUBMISSION = "14141414-1414-4141-8141-141414141414";
+const NOT_YET_APPLICATION = "15151515-1515-4151-8151-151515151515";
+const NOT_YET_DELIVERABLE = "16161616-1616-4161-8161-161616161616";
+const WITHDRAWN_APPLICATION = "17171717-1717-4171-8171-171717171717";
 await signUp(AINA, "aina.m4@example.com", { full_name: "Aina Sofea", role: "student" });
 await db.query(`insert into public.student_skills (student_id, skill_id, status) values ($1, 'git', 'practised')`, [AINA]);
 await expect("a mentor creates an open project", () =>
@@ -378,7 +384,42 @@ await expect("the company can track applications to its mentors' projects", () =
 await expect("a company cannot change its mentor's project", () => q(CO, `update public.micro_projects set status = 'closed' where id = $1`, [PROJECT]), "affected:0");
 await expect("a company cannot decide an application", () => q(CO, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "affected:0");
 await expect("another mentor cannot see or update the application", () => q(MENTOR2, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "affected:0");
-await expect("a student cannot set their own application status", () => q(AINA, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "affected:0");
+await expect("a student cannot accept their own application", () => q(AINA, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "refused:23514");
+await expect("the owning mentor accepts an application", () => q(MENTOR, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "affected:1");
+await expect("the mentor cannot skip accepted straight to rejected", () => q(MENTOR, `update public.applications set status = 'rejected' where id = $1`, [APPLICATION]), "refused:23514");
+await expect("a reflection over 150 words is refused", () => q(AINA,
+  `insert into public.deliverables (owner_id, application_id, attempt, link, reflection) values ($1, $2, 1, 'https://aina.example/too-long', $3)`, [AINA, APPLICATION, Array(151).fill("word").join(" ")]), "refused:23514");
+await expect("the accepted student submits a deliverable", () => q(AINA,
+  `insert into public.deliverables (id, owner_id, application_id, attempt, link, reflection) values ($1, $2, $3, 1, 'https://aina.example/work', 'I built the project and checked the form.')`, [DELIVERABLE, AINA, APPLICATION]), "affected:1");
+await expect("another student cannot see Aina's deliverable", () => q(HARIZ, `select id from public.deliverables where id = $1`, [DELIVERABLE]), "rows:0");
+await expect("another mentor cannot rate this deliverable", () => q(MENTOR2,
+  `select public.submit_micro_project_rating($1, $2::smallint[], '')`, [DELIVERABLE, [4, 4, 4, 4, 4]]), "refused:42501");
+await expect("a student cannot rate their own deliverable", () => q(AINA,
+  `select public.submit_micro_project_rating($1, $2::smallint[], '')`, [DELIVERABLE, [4, 4, 4, 4, 4]]), "refused:42501");
+await expect("a 2.6 average rounds down to 2 and does not verify", async () => {
+  const result = await q(MENTOR, `select public.submit_micro_project_rating($1, $2::smallint[], 'First review') as score`, [DELIVERABLE, [3, 3, 3, 2, 2]]);
+  if (result.rows[0]?.score !== 2) throw new Error(`score was ${result.rows[0]?.score}`);
+  return result;
+}, "ok");
+await expect("another student cannot read Aina's rating", () => q(HARIZ, `select id from public.ratings where deliverable_id = $1`, [DELIVERABLE]), "rows:0");
+await expect("a failed first rating leaves the application accepted for its one resubmission", () => q(AINA,
+  `insert into public.deliverables (id, owner_id, application_id, attempt, link, reflection) values ($1, $2, $3, 2, 'https://aina.example/revised', 'I revised the form after feedback.')`, [RESUBMISSION, AINA, APPLICATION]), "affected:1");
+await expect("the mentor verifies practised required skills after the resubmission", async () => {
+  const result = await q(MENTOR, `select public.submit_micro_project_rating($1, $2::smallint[], 'Good revision') as score`, [RESUBMISSION, [5, 4, 4, 4, 3]]);
+  if (result.rows[0]?.score !== 4) throw new Error(`score was ${result.rows[0]?.score}`);
+  return result;
+}, "ok");
+await expect("the successful rating completes the application", () => q(AINA, `select status from public.applications where id = $1 and status = 'completed'`, [APPLICATION]), "rows:1");
+await expect("the required practised skill becomes verified", () => q(AINA, `select status from public.student_skills where student_id = $1 and skill_id = 'git' and status = 'verified'`, [AINA]), "rows:1");
+
+await q(MENTOR, `insert into public.micro_projects (id, owner_id, title, summary, status) values ($1, $2, 'Not-yet verification case', 'A deliberate access-check fixture', 'open')`, [NOT_YET_PROJECT, MENTOR]);
+await q(MENTOR, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'react')`, [NOT_YET_PROJECT]);
+await db.query(`insert into public.applications (id, owner_id, project_id) values ($1, $2, $3)`, [NOT_YET_APPLICATION, AINA, NOT_YET_PROJECT]);
+await q(MENTOR, `update public.applications set status = 'accepted' where id = $1`, [NOT_YET_APPLICATION]);
+await q(AINA, `insert into public.deliverables (id, owner_id, application_id, attempt, link, reflection) values ($1, $2, $3, 1, 'https://aina.example/react', 'A project with a skill that is not yet practised.')`, [NOT_YET_DELIVERABLE, AINA, NOT_YET_APPLICATION]);
+await expect("a not_yet skill cannot be verified by a high rating", () => q(MENTOR,
+  `select public.submit_micro_project_rating($1, $2::smallint[], '')`, [NOT_YET_DELIVERABLE, [5, 5, 5, 5, 5]]), "refused:23514");
+await expect("the not_yet skill stays without a student status row", () => q(AINA, `select status from public.student_skills where student_id = $1 and skill_id = 'react'`, [AINA]), "rows:0");
 
 await expect("the company reads its own company only", () => q(CO, `select id from public.companies`), "rows:1");
 await expect("the company reads its mentor and the mentor's name", () => q(CO, `select m.id from public.mentors m union all select p.id from public.profiles p where p.id = '${MENTOR}'`), "rows:2");
@@ -406,8 +447,29 @@ await expect("a student can't upload company documents", () => upload(HARIZ, `${
 await expect("the admin reads the document", () => q(ADMIN, `select name from storage.objects where bucket_id = 'company-documents'`), "rows:1");
 await expect("the other company can't read it", () => q(CO2, `select name from storage.objects where bucket_id = 'company-documents'`), "rows:0");
 
+await db.query(`insert into public.student_skills (student_id, skill_id, status) values ($1, 'git', 'practised')`, [HARIZ]);
+await expect("a student withdraws their own pending application", async () => {
+  await q(HARIZ, `insert into public.applications (id, owner_id, project_id) values ($1, $2, $3)`, [WITHDRAWN_APPLICATION, HARIZ, OTHER_PROJECT]);
+  return q(HARIZ, `update public.applications set status = 'withdrawn' where id = $1`, [WITHDRAWN_APPLICATION]);
+}, "affected:1");
+await db.query(`delete from public.applications where id = $1`, [WITHDRAWN_APPLICATION]);
+
 await expect("a mentor can't remove another mentor", () => q(MENTOR, `delete from public.mentors where id = $1`, [MENTOR2]), "affected:0");
-await expect("the company removes its mentor", () => q(CO, `delete from public.mentors where id = $1`, [MENTOR]), "affected:1");
+await expect("the company cannot remove a mentor who still has projects", () => q(CO, `delete from public.mentors where id = $1`, [MENTOR]), "refused:23001");
+await expect("a project with applications cannot be removed", () => q(MENTOR, `delete from public.micro_projects where id = $1`, [PROJECT]), "refused:23001");
+await expect("deleting a student still cascades their M4 application, hand-ins and ratings", async () => {
+  await db.query(`delete from auth.users where id = $1`, [AINA]);
+  const counts = await db.query(`
+    select
+      (select count(*) from public.applications where owner_id = $1) as applications,
+      (select count(*) from public.deliverables where owner_id = $1) as deliverables,
+      (select count(*) from public.ratings r join public.deliverables d on d.id = r.deliverable_id where d.owner_id = $1) as ratings
+  `, [AINA]);
+  if (Object.values(counts.rows[0]).some((count) => Number(count) !== 0)) throw new Error(JSON.stringify(counts.rows[0]));
+  return counts;
+}, "ok");
+await expect("the mentor removes their project before account removal", () => q(MENTOR2, `delete from public.micro_projects where id = $1`, [OTHER_PROJECT]), "affected:1");
+await expect("the company removes its mentor after their project is removed", () => q(CO2, `delete from public.mentors where id = $1`, [MENTOR2]), "affected:1");
 await expect("the admin promotes the coordinator to admin", () => q(ADMIN, `update public.profiles set role = 'admin' where id = $1`, [COORD]), "affected:1");
 await expect("… but can't turn a student into a company", () => q(ADMIN, `update public.profiles set role = 'company' where id = $1`, [HARIZ]), "refused:42501");
 await expect("an email changed in Auth reaches the profile", async () => {
