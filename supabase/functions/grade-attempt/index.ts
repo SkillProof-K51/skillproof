@@ -10,10 +10,8 @@
 // Deploy: `supabase functions deploy grade-attempt` (docs/m3-challenges.md).
 import { createClient } from "@supabase/supabase-js";
 
+import { geminiModels } from "../_shared/gemini.mts";
 import { AiUnavailable, geminiJudge, gradeAnswer, type AnswerKey, type ChallengeForGrading } from "../_shared/grade/index.mts";
-
-// Google's alias for its current Flash model; set GEMINI_MODEL to pin one (docs/m3-challenges.md).
-const DEFAULT_MODEL = "gemini-flash-latest";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -66,7 +64,7 @@ Deno.serve(async (req) => {
   if (!key) return refuse(409, "This challenge isn't ready yet: it has no answer key.");
 
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
-  const judge = geminiKey ? geminiJudge({ apiKey: geminiKey, model: Deno.env.get("GEMINI_MODEL") || DEFAULT_MODEL }) : undefined;
+  const judge = geminiKey ? geminiJudge({ apiKey: geminiKey, models: geminiModels((n) => Deno.env.get(n)) }) : undefined;
 
   let graded;
   try {

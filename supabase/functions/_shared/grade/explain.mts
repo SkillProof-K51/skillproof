@@ -6,6 +6,7 @@
 //
 // The AI is passed in as a `Judge`, so `pnpm db:check` can prove the scoring with a fake one and
 // the grade-attempt Edge Function uses Gemini (its key is a Supabase secret, never in the app).
+import { callGemini } from "../gemini.mts";
 import type { ChallengeForGrading, Graded } from "./types.mts";
 
 /** One point the answer should make, and what it is worth. A challenge's weights add up to 100. */
@@ -80,32 +81,31 @@ export function explainPrompt({ task, code, language, rubric, answer }: JudgeInp
   return `Task given to the student:\n${task}\n\nThe code (${language}):\n${code || "(no code: a question about the concept)"}\n\nRubric (${rubric.length} points, in order):\n${points}\n\n<answer>\n${fenced}\n</answer>`;
 }
 
-type GeminiConfig = { apiKey: string; model: string; fetch?: typeof fetch; timeoutMs?: number };
+type GeminiConfig = { apiKey: string; models: string[]; fetch?: typeof fetch; timeoutMs?: number; waitMs?: number };
 
-/** A Judge backed by Gemini's generateContent with a JSON reply. Every failure is AiUnavailable. */
-export function geminiJudge({ apiKey, model, fetch: doFetch = fetch, timeoutMs = 20000 }: GeminiConfig): Judge {
+/** A Judge backed by Gemini (a second try, then a backup model: _shared/gemini.mts). Every failure is AiUnavailable. */
+export function geminiJudge({ apiKey, models, fetch, timeoutMs = 20000, waitMs }: GeminiConfig): Judge {
   return async (input) => {
-    let res: Response;
-    try {
-      res = await doFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
-          contents: [{ role: "user", parts: [{ text: explainPrompt(input) }] }],
-          generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA },
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch {
-      throw new AiUnavailable("The AI grader didn’t answer in time. Try again.");
+    const result = await callGemini({
+      apiKey,
+      models,
+      fetch,
+      timeoutMs,
+      waitMs,
+      body: {
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: "user", parts: [{ text: explainPrompt(input) }] }],
+        generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA },
+      },
+    });
+    if (!result.ok) {
+      if (result.status === 0) throw new AiUnavailable("The AI grader didn’t answer in time. Try again.");
+      if (result.status === 429) throw new AiUnavailable("The AI grader is busy (its free quota). Try again in a minute.");
+      if (result.status >= 500) throw new AiUnavailable(`The AI grader is busy right now (${result.status}). Try again in a minute.`);
+      throw new AiUnavailable(`The AI grader isn’t available right now (${result.status}). Try again later.`);
     }
-    if (res.status === 429) throw new AiUnavailable("The AI grader is busy (its free quota). Try again in a minute.");
-    if (!res.ok) throw new AiUnavailable(`The AI grader isn’t available right now (${res.status}). Try again later.`);
     try {
-      const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-      const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-      return JSON.parse(text) as { verdicts: Verdict[]; feedback: string };
+      return JSON.parse(result.text) as { verdicts: Verdict[]; feedback: string };
     } catch {
       throw new AiUnavailable("The AI grader gave an answer we couldn’t read. Try again.");
     }

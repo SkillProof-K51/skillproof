@@ -1,5 +1,6 @@
 // Gemini drafts a variant of a challenge: same skill, same way of answering, a new scenario. The
 // draft is never live — an admin reads it, edits it and proves it in the portal (Azim, 2 Dec).
+import { callGemini } from "../_shared/gemini.mts";
 import type { AnswerKey, ChallengeForGrading } from "../_shared/grade/index.mts";
 
 export type Variant = {
@@ -64,33 +65,31 @@ type Draft = {
 const clip = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 
 export async function suggestVariant(
-  { apiKey, model, timeoutMs = 30000 }: { apiKey: string; model: string; timeoutMs?: number },
+  { apiKey, models, timeoutMs = 30000 }: { apiKey: string; models: string[]; timeoutMs?: number },
   challenge: ChallengeForGrading & { title: string },
   key: AnswerKey,
 ): Promise<Variant> {
   const example = JSON.stringify({ mode: challenge.mode, language: challenge.language, title: challenge.title, task: challenge.task, code: challenge.code, options: challenge.options, key });
-  let res: Response;
-  try {
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM }] },
-        contents: [{ role: "user", parts: [{ text: `Mode: ${challenge.mode}. The existing challenge:\n${example}` }] }],
-        generationConfig: { temperature: 0.9, responseMimeType: "application/json", responseSchema: SCHEMA },
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch {
-    throw new Error("The AI didn't answer in time. Try again.");
+  const result = await callGemini({
+    apiKey,
+    models,
+    timeoutMs,
+    body: {
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents: [{ role: "user", parts: [{ text: `Mode: ${challenge.mode}. The existing challenge:\n${example}` }] }],
+      generationConfig: { temperature: 0.9, responseMimeType: "application/json", responseSchema: SCHEMA },
+    },
+  });
+  if (!result.ok) {
+    if (result.status === 0) throw new Error("The AI didn't answer in time. Try again.");
+    if (result.status === 429) throw new Error("The AI is busy (its free quota). Try again in a minute.");
+    if (result.status >= 500) throw new Error(`The AI is busy right now (${result.status}). Try again in a minute.`);
+    throw new Error(`The AI isn't available right now (${result.status}).`);
   }
-  if (res.status === 429) throw new Error("The AI is busy (its free quota). Try again in a minute.");
-  if (!res.ok) throw new Error(`The AI isn't available right now (${res.status}).`);
 
   let d: Draft;
   try {
-    const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    d = JSON.parse(body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "") as Draft;
+    d = JSON.parse(result.text) as Draft;
   } catch {
     throw new Error("The AI's draft couldn't be read. Try again.");
   }
