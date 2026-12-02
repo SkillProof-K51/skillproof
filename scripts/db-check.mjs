@@ -425,6 +425,16 @@ await expect("the mentor verifies practised required skills after the resubmissi
 }, "ok");
 await expect("the successful rating completes the application", () => q(AINA, `select status from public.applications where id = $1 and status = 'completed'`, [APPLICATION]), "rows:1");
 await expect("the required practised skill becomes verified", () => q(AINA, `select status from public.student_skills where student_id = $1 and skill_id = 'git' and status = 'verified'`, [AINA]), "rows:1");
+const hasEvidenceItems = (await db.query(`select to_regclass('public.evidence_items') is not null as present`)).rows[0]?.present;
+if (hasEvidenceItems) {
+  await expect("a verified project skill records passport evidence", () => q(AINA,
+    `select id from public.evidence_items
+     where student_id = $1 and skill_id = 'git' and source = 'project'
+       and project_id = $2 and title = 'Git starter' and rating = 4 and out_of = 5
+       and link = 'https://aina.example/revised'`, [AINA, PROJECT]), "rows:1");
+} else {
+  console.log("  · passport evidence check skipped (M5 evidence_items migration is not in this branch yet)");
+}
 
 await q(MENTOR, `insert into public.micro_projects (id, owner_id, title, summary, status) values ($1, $2, 'Not-yet verification case', 'A deliberate access-check fixture', 'open')`, [NOT_YET_PROJECT, MENTOR]);
 await q(MENTOR, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'react')`, [NOT_YET_PROJECT]);

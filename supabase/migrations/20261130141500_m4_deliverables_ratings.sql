@@ -271,6 +271,22 @@ begin
     from public.micro_project_skills mps
     where mps.project_id = v_project and ss.student_id = v_student
       and ss.skill_id = mps.skill_id and ss.status = 'practised';
+
+    -- M5 adds this evidence table. Keep this migration usable on its own; once the
+    -- passport migration is applied, every skill verified by this rating gets evidence.
+    if to_regclass('public.evidence_items') is not null then
+      insert into public.evidence_items
+        (student_id, skill_id, source, project_id, title, rating, out_of, link)
+      select v_student, mps.skill_id, 'project', v_project, mp.title, v_score, 5,
+        case when d.link ~ '^https://' and char_length(d.link) <= 500 then d.link else null end
+      from public.micro_project_skills mps
+      join public.student_skills ss
+        on ss.student_id = v_student and ss.skill_id = mps.skill_id and ss.status = 'verified'
+      join public.micro_projects mp on mp.id = mps.project_id
+      join public.deliverables d on d.id = p_deliverable_id
+      where mps.project_id = v_project;
+    end if;
+
     perform set_config('m4.rating_submission', 'on', true);
     update public.applications set status = 'completed' where id = v_application;
   elsif v_attempt = 2 then
