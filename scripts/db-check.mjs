@@ -124,7 +124,11 @@ noPolicy.length === 0 ? ok("every public table has at least one policy") : fail(
 const definers = await db.query(`
   select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prosecdef order by 1`);
-definers.rows.length === 0 ? ok("no definer function in public (they belong in private)") : fail(`definer in public: ${definers.rows.map((r) => r.proname).join(", ")}`);
+// The one exception, by name: public_passport() is how a signed-out visitor reads a public passport
+// (M5). It has no table rights to lean on, so it runs as the owner and returns only what it picks.
+const PUBLIC_DEFINERS = ["public_passport"];
+const strayDefiners = definers.rows.map((r) => r.proname).filter((n) => !PUBLIC_DEFINERS.includes(n));
+strayDefiners.length === 0 ? ok(`no definer function in public except ${PUBLIC_DEFINERS.join(", ")} (they belong in private)`) : fail(`definer in public: ${strayDefiners.join(", ")}`);
 
 // The shared core's grants, exactly (the warm-up tables keep Supabase's defaults).
 const CORE = ["profiles", "student_profiles", "programmes", "skills", "job_roles", "job_role_skills", "student_skills", "companies", "mentors", "coordinators"];
@@ -529,6 +533,123 @@ await expect("the admin retires it; students stop seeing it, passes stay", async
   const passes = await q(NUR, `select passed from public.skill_passes($1)`, [NUR]);
   if (seen.rows.length || passes.rows[0].passed !== 4) throw new Error(JSON.stringify({ seen: seen.rows, passes: passes.rows }));
   return seen;
+}, "ok");
+
+console.log("\nModule 5 (evidence, visibility, the public link):");
+// Nur: SQL practised from 4 different passes above (t-sql-1 since retired). Danial: SQL verified.
+const passport = (uid, student) => q(uid, `select * from public.passport_skills($1)`, [student]);
+const visitorSees = (slug) => q(null, `select public.public_passport($1) as p`, [slug]).then((r) => r.rows[0].p);
+await expect("each passed challenge became one evidence row, with its best score", async () => {
+  const e = await q(NUR, `select challenge_id, score from public.evidence_items where source = 'challenge' order by 1`);
+  const a = await db.query(`select challenge_id, max(score) as score from public.attempts where student_id = $1 and passed group by 1 order by 1`, [NUR]);
+  if (JSON.stringify(e.rows) !== JSON.stringify(a.rows) || e.rows.length !== 4) throw new Error(JSON.stringify({ evidence: e.rows, attempts: a.rows }));
+  return e;
+}, "ok");
+await expect("a repeat pass keeps one row: a lower score leaves the best, a higher one raises it", async () => {
+  const score = () => q(NUR, `select score from public.evidence_items where challenge_id = 't-sql-2'`).then((r) => r.rows.map((x) => x.score));
+  const before = (await score())[0];
+  await record(NUR, "t-sql-2", 70);
+  const low = await score();
+  await record(NUR, "t-sql-2", 100);
+  const high = await score();
+  if (before < 70 || low.length !== 1 || low[0] !== before || high[0] !== 100) throw new Error(JSON.stringify({ before, low, high }));
+  return { rows: high };
+}, "ok");
+await expect("a failed attempt adds no evidence", async () => {
+  await record(NUR, "t-sql-4", 10);
+  const e = await q(NUR, `select id from public.evidence_items`);
+  if (e.rows.length !== 4) throw new Error(`${e.rows.length} rows`);
+  return e;
+}, "ok");
+await expect("Danial can't read Nur's evidence", () => q(DAN, `select id from public.evidence_items where student_id = $1`, [NUR]), "rows:0");
+await expect("Nur can't write evidence for herself", () => q(NUR, `insert into public.evidence_items (student_id, skill_id, source, challenge_id, score) values ($1, 'sql', 'challenge', 't-sql-3', 100)`, [NUR]), "refused:42501");
+await expect("Nur can't raise a score", () => q(NUR, `update public.evidence_items set score = 100 where student_id = $1`, [NUR]), "refused:42501");
+await expect("a project rating over its scale is refused (M4's rows)", () =>
+  db.query(`insert into public.evidence_items (student_id, skill_id, source, title, rating, out_of) values ($1, 'sql', 'project', 'Clinic report', 6, 5)`, [DAN]), "refused:23514");
+await expect("M4 adds a rated project (as the owner, standing in for its function)", () =>
+  db.query(`insert into public.evidence_items (student_id, skill_id, source, title, rating, out_of, link) values ($1, 'sql', 'project', 'Clinic report (sample)', 4, 5, 'https://example.com/clinic')`, [DAN]), "affected:1");
+await expect("Nur's passport: SQL, practised, shown, 4 passed, best 100", async () => {
+  const r = await passport(NUR, NUR);
+  const s = r.rows[0];
+  if (r.rows.length !== 1 || s.skill_id !== "sql" || s.status !== "practised" || !s.shown || s.passed !== 4 || s.best !== 100) throw new Error(JSON.stringify(r.rows));
+  return r;
+}, "ok");
+await expect("Danial's passport: SQL verified, with the rated project", async () => {
+  const r = await passport(DAN, DAN);
+  const s = r.rows[0];
+  if (s.status !== "verified" || s.projects.length !== 1 || s.projects[0].rating !== 4) throw new Error(JSON.stringify(r.rows));
+  return r;
+}, "ok");
+await expect("Danial asking for Nur's passport gets nothing", () => passport(DAN, NUR), "rows:0");
+await expect("a visitor can't call passport_skills()", () => passport(null, NUR), "refused:42501");
+
+// visibility: add / update / delete, own rows only
+await expect("Nur hides SQL (add)", () => q(NUR, `insert into public.skill_visibility (student_id, skill_id, shown) values ($1, 'sql', false)`, [NUR]), "affected:1");
+await expect("…and her passport says hidden", async () => {
+  const r = await passport(NUR, NUR);
+  if (r.rows[0].shown !== false) throw new Error(JSON.stringify(r.rows));
+  return r;
+}, "ok");
+await expect("Nur shows it again (update)", () => q(NUR, `update public.skill_visibility set shown = true where student_id = $1 and skill_id = 'sql'`, [NUR]), "affected:1");
+await expect("Danial can't hide Nur's skill", () => q(DAN, `insert into public.skill_visibility (student_id, skill_id, shown) values ($1, 'javascript', false)`, [NUR]), "refused:42501");
+await expect("Danial can't change Nur's choice", () => q(DAN, `update public.skill_visibility set shown = false where student_id = $1`, [NUR]), "affected:0");
+await expect("Danial can't remove Nur's choice", () => q(DAN, `delete from public.skill_visibility where student_id = $1`, [NUR]), "affected:0");
+await expect("Nur removes her choice (delete → back to shown)", () => q(NUR, `delete from public.skill_visibility where student_id = $1`, [NUR]), "affected:1");
+
+// the link: the database draws it; only the owner switches, renews or deletes it
+let slug;
+await expect("Nur makes her link: her name + 6 random characters, private", async () => {
+  const r = await q(NUR, `insert into public.share_links (student_id) values ($1) returning slug, is_public`, [NUR]);
+  slug = r.rows[0].slug;
+  if (!/^nur-aisyah-[a-z0-9]{6}$/.test(slug) || r.rows[0].is_public) throw new Error(JSON.stringify(r.rows));
+  return r;
+}, "ok");
+await expect("Danial can't pick his own slug", () => q(DAN, `insert into public.share_links (student_id, slug) values ($1, 'nur-aisyah')`, [DAN]), "refused:42501");
+await expect("Danial can't make a link for Nur", () => q(DAN, `insert into public.share_links (student_id) values ($1)`, [NUR]), "refused:42501");
+await expect("a company can't have a passport link", () => q(CO, `insert into public.share_links (student_id) values ($1)`, [CO]), "refused:23503");
+await expect("Danial can't see Nur's link", () => q(DAN, `select slug from public.share_links where student_id = $1`, [NUR]), "rows:0");
+await expect("Danial can't make Nur's passport public", () => q(DAN, `update public.share_links set is_public = true where student_id = $1`, [NUR]), "affected:0");
+await expect("Nur can't rewrite her slug", () => q(NUR, `update public.share_links set slug = 'admin' where student_id = $1`, [NUR]), "refused:42501");
+await expect("a private passport: a visitor gets nothing", async () => {
+  if ((await visitorSees(slug)) !== null) throw new Error("visible while private");
+  return { rows: [] };
+}, "ok");
+await expect("Nur makes it public", () => q(NUR, `update public.share_links set is_public = true where student_id = $1`, [NUR]), "affected:1");
+await expect("a visitor sees her name, role and SQL — and no id or email", async () => {
+  const p = await visitorSees(slug);
+  if (!p || p.name !== "Nur Aisyah" || p.role !== "Web Developer" || p.skills.length !== 1 || p.skills[0].passed !== 4) throw new Error(JSON.stringify(p));
+  const text = JSON.stringify(p);
+  if (text.includes(NUR) || text.includes("@")) throw new Error(`leaks: ${text}`);
+  return { rows: [p] };
+}, "ok");
+await expect("the slug is matched whatever its case", async () => {
+  if (!(await visitorSees(slug.toUpperCase()))) throw new Error("not found in capitals");
+  return { rows: [] };
+}, "ok");
+await expect("a hidden skill leaves the public page", async () => {
+  await q(NUR, `insert into public.skill_visibility (student_id, skill_id, shown) values ($1, 'sql', false)`, [NUR]);
+  const p = await visitorSees(slug);
+  await q(NUR, `delete from public.skill_visibility where student_id = $1`, [NUR]);
+  if (p.skills.length !== 0) throw new Error(JSON.stringify(p));
+  return { rows: [] };
+}, "ok");
+await expect("a new link: the old one stops working, the new one stays public", async () => {
+  const r = await q(NUR, `select public.renew_share_link() as slug`);
+  const fresh = r.rows[0].slug;
+  if (fresh === slug || (await visitorSees(slug)) !== null || !(await visitorSees(fresh))) throw new Error(`${slug} → ${fresh}`);
+  slug = fresh;
+  return r;
+}, "ok");
+await expect("a visitor can't renew anyone's link", () => q(null, `select public.renew_share_link()`), "refused:42501");
+await expect("the admin reads every link", () => q(ADMIN, `select slug from public.share_links`), "rows:1");
+await expect("Nur deletes her link", () => q(NUR, `delete from public.share_links where student_id = $1`, [NUR]), "affected:1");
+await expect("…and the page is gone", async () => {
+  if ((await visitorSees(slug)) !== null) throw new Error("still visible");
+  return { rows: [] };
+}, "ok");
+await expect("an unknown link: nothing", async () => {
+  if ((await visitorSees("no-such-person-abc123")) !== null) throw new Error("found something");
+  return { rows: [] };
 }, "ok");
 
 console.log("\nModule 3 content (every live challenge, graded by the real grader):");
