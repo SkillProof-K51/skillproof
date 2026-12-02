@@ -75,4 +75,5 @@ The app never sends a score and never sees an answer key (rules 2, 5, 7). A stud
 - An answer that never ends (an endless SQL `WITH RECURSIVE`) is stopped by the Edge Function's CPU limit, not by us: the app shows the error, nothing is recorded. JavaScript loops are stopped by QuickJS after 300 ms and score 0.
 - The failing test's detail shows what the student's code returned, never the expected value.
 - Explain it shows each rubric point as a check after an attempt (like a test's label), so a student can learn what was missing. A retry can use it; it is practice, and three *different* challenges are needed for Practised.
+- An Explain it answer can be in English, Malay or a mix: Gemini marks whether each rubric point is made, whatever the language. Its reasons and feedback are always in English (Azim, 2 Dec), and the rubric points stay in English.
 - Gemini's free tier has a daily request limit per project. When it is used up, Explain it answers 503 until the next day; the auto-checked challenges are unaffected.
