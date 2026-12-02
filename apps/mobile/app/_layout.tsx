@@ -46,6 +46,7 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="challenges/[id]" />
               <Stack.Screen name="challenges/result" />
+              <Stack.Screen name="challenges/attempt" />
               <Stack.Screen name="projects/[id]" />
               <Stack.Screen name="projects/apply/[id]" />
               <Stack.Screen name="projects/status/[id]" />

@@ -119,6 +119,7 @@ export const colors = {
     comment: "#6a9955",
     lineRight: "rgba(78, 201, 140, 0.24)", // a tapped line that was the answer (onboarding warm-up)
     lineWrong: "rgba(244, 112, 103, 0.26)", // a tapped line that wasn't
+    linePicked: "rgba(86, 156, 214, 0.30)", // a tapped line before it is graded (Module 3: tap the bug)
   },
   overlay: {
     scrim: "rgba(51, 65, 85, 0.45)", // Figma overlay/scrim = slate at 45 %

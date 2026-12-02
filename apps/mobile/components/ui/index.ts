@@ -8,6 +8,7 @@ export { Carousel } from "./Carousel";
 export { Checkbox } from "./Checkbox";
 export { Chip, CHIP_HEIGHT } from "./Chip";
 export { CodeBlock, type CodeLanguage } from "./CodeBlock";
+export { CodeEditor } from "./CodeEditor";
 export { Dialog } from "./Dialog";
 export { Divider } from "./Divider";
 export { EmptyState } from "./EmptyState";

@@ -10,6 +10,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
+import { gradeAnswer } from "../supabase/functions/_shared/grade/index.mts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite();
@@ -421,6 +422,132 @@ await expect("an email changed in Auth reaches the profile", async () => {
   if (r.rows[0].email !== "hariz.new@example.com") throw new Error(JSON.stringify(r.rows));
   return r;
 }, "ok");
+
+console.log("\nModule 3 (challenges, attempts, Practised):");
+const NUR = "a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3"; // student
+const DAN = "a4a4a4a4-a4a4-4a4a-8a4a-a4a4a4a4a4a4"; // student
+await signUp(NUR, "nur@example.com", { full_name: "Nur Aisyah", role: "student", job_role_id: "web" });
+await signUp(DAN, "dan@example.com", { full_name: "Danial Hakim", role: "student", job_role_id: "web" });
+const asService = async (fn) => {
+  await db.exec(`set role service_role;`);
+  try {
+    return await fn();
+  } finally {
+    await db.exec(`reset role;`);
+  }
+};
+const record = (student, challenge, score) =>
+  asService(() => db.query(`select public.record_attempt($1, $2, 'answer', $3, '[]'::jsonb) as r`, [student, challenge, score]).then((res) => ({ ...res, r: res.rows[0].r })));
+const addChallenge = (id, skill, status = "live") =>
+  q(ADMIN, `insert into public.challenges (id, skill_id, kind, mode, language, title, task, status) values ($1, $2, 'sql_live', 'query', 'sql', $1, 'Write the query', $3)`, [id, skill, status]);
+
+await expect("the rules: pass at 70, Practised after 3", async () => {
+  const r = await q(NUR, `select * from public.challenge_rules()`);
+  if (r.rows[0].pass_mark !== 70 || r.rows[0].passes_to_practise !== 3) throw new Error(JSON.stringify(r.rows));
+  return r;
+}, "ok");
+await expect("the admin adds a live challenge", () => addChallenge("t-sql-1", "sql"), "affected:1");
+await addChallenge("t-sql-2", "sql");
+await addChallenge("t-sql-3", "sql");
+await addChallenge("t-sql-4", "sql");
+await addChallenge("t-sql-draft", "sql", "draft");
+await expect("the admin adds its answer key", () =>
+  q(ADMIN, `insert into public.challenge_keys (challenge_id, setup_sql, solution) values ('t-sql-1', 'create table t (x int);', 'select x from t')`), "affected:1");
+await expect("a student can't add a challenge", () =>
+  q(NUR, `insert into public.challenges (id, skill_id, kind, mode, language, title, task) values ('x-1', 'sql', 'sql_live', 'query', 'sql', 'x', 'x')`), "refused:42501");
+await expect("a run challenge must be JavaScript", () =>
+  q(ADMIN, `insert into public.challenges (id, skill_id, kind, mode, language, title, task) values ('x-2', 'php', 'fix_bug', 'run', 'php', 'x', 'x')`), "refused:23514");
+await expect("a pick challenge needs at least 2 fixes to choose from", () =>
+  q(ADMIN, `insert into public.challenges (id, skill_id, kind, mode, language, title, task) values ('x-3', 'php', 'fix_bug', 'pick', 'php', 'x', 'x')`), "refused:23514");
+await expect("a student reads live challenges, not drafts", () => q(NUR, `select id from public.challenges where id like 't-sql-%'`), "rows:4");
+await expect("a student can't edit a challenge", () => q(NUR, `update public.challenges set title = 'x' where id = 't-sql-1'`), "affected:0");
+await expect("a student reads no answer key", () => q(NUR, `select challenge_id from public.challenge_keys`), "rows:0");
+await expect("a visitor reads no challenges", () => q(null, `select id from public.challenges`), "refused:42501");
+await expect("a student can't write an attempt themselves", () =>
+  q(NUR, `insert into public.attempts (student_id, challenge_id, skill_id, answer, score, passed) values ($1, 't-sql-1', 'sql', 'x', 100, true)`, [NUR]), "refused:42501");
+await expect("a student can't call record_attempt", () =>
+  q(NUR, `select public.record_attempt($1, 't-sql-1', 'x', 100, '[]'::jsonb)`, [NUR]), "refused:42501");
+await expect("a student can't write practised", () =>
+  q(NUR, `insert into public.student_skills (student_id, skill_id, status) values ($1, 'sql', 'practised')`, [NUR]), "refused:42501");
+
+await expect("the grader records a pass (85) → 1 of 3", async () => {
+  const { r } = await record(NUR, "t-sql-1", 85);
+  if (!r.passed || r.passes !== 1 || r.of !== 3 || r.now_practised) throw new Error(JSON.stringify(r));
+  return r;
+}, "ok");
+await expect("69 is not a pass", async () => {
+  const { r } = await record(NUR, "t-sql-2", 69);
+  if (r.passed || r.passes !== 1) throw new Error(JSON.stringify(r));
+  return r;
+}, "ok");
+await expect("passing the same challenge again still counts once", async () => {
+  const { r } = await record(NUR, "t-sql-1", 100);
+  if (r.passes !== 1) throw new Error(JSON.stringify(r));
+  return r;
+}, "ok");
+await expect("a second different challenge → 2 of 3, not Practised yet", async () => {
+  const { r } = await record(NUR, "t-sql-2", 70);
+  const s = await db.query(`select status from public.student_skills where student_id = $1 and skill_id = 'sql'`, [NUR]);
+  if (r.passes !== 2 || r.now_practised || s.rows.length) throw new Error(JSON.stringify({ r, s: s.rows }));
+  return r;
+}, "ok");
+await expect("the third different challenge makes SQL Practised", async () => {
+  const { r } = await record(NUR, "t-sql-3", 90);
+  const s = await db.query(`select status, practised_at from public.student_skills where student_id = $1 and skill_id = 'sql'`, [NUR]);
+  if (r.passes !== 3 || !r.now_practised || s.rows[0]?.status !== "practised" || !s.rows[0].practised_at) throw new Error(JSON.stringify({ r, s: s.rows }));
+  return r;
+}, "ok");
+await expect("a fourth pass keeps it Practised and says so only once", async () => {
+  const { r } = await record(NUR, "t-sql-4", 100);
+  if (r.passes !== 3 || r.now_practised) throw new Error(JSON.stringify(r));
+  return r;
+}, "ok");
+await expect("a Verified skill is never moved back by a pass", async () => {
+  await db.query(`insert into public.student_skills (student_id, skill_id, status) values ($1, 'sql', 'practised')`, [DAN]);
+  await db.query(`update public.student_skills set status = 'verified' where student_id = $1 and skill_id = 'sql'`, [DAN]);
+  for (const c of ["t-sql-1", "t-sql-2", "t-sql-3"]) await record(DAN, c, 100);
+  const s = await db.query(`select status from public.student_skills where student_id = $1 and skill_id = 'sql'`, [DAN]);
+  if (s.rows[0].status !== "verified") throw new Error(JSON.stringify(s.rows));
+  return s;
+}, "ok");
+await expect("a draft challenge can't be recorded", () => record(NUR, "t-sql-draft", 100), "refused:22023");
+await expect("a score over 100 is refused", () => record(NUR, "t-sql-1", 101), "refused:22023");
+await expect("only students record attempts (not a company)", () => record(CO, "t-sql-1", 100), "refused:42501");
+await expect("Nur reads her own 6 attempts", () => q(NUR, `select id from public.attempts`), "rows:6");
+await expect("Danial can't read Nur's attempts", () => q(DAN, `select id from public.attempts where student_id = $1`, [NUR]), "rows:0");
+await expect("Nur's passes per skill: SQL 4 different challenges (via skill_passes)", async () => {
+  const r = await q(NUR, `select skill_id, passed from public.skill_passes($1)`, [NUR]);
+  if (r.rows.length !== 1 || r.rows[0].skill_id !== "sql" || r.rows[0].passed !== 4) throw new Error(JSON.stringify(r.rows));
+  return r;
+}, "ok");
+await expect("Danial asking for Nur's passes gets nothing", () => q(DAN, `select * from public.skill_passes($1)`, [NUR]), "rows:0");
+await expect("the admin reads every attempt", () => q(ADMIN, `select id from public.attempts`), "rows:9");
+await expect("a challenge with attempts can't be deleted (retire it instead)", () => q(ADMIN, `delete from public.challenges where id = 't-sql-1'`), "refused:23001");
+await expect("the admin retires it; students stop seeing it, passes stay", async () => {
+  await q(ADMIN, `update public.challenges set status = 'retired' where id = 't-sql-1'`);
+  const seen = await q(NUR, `select id from public.challenges where id = 't-sql-1'`);
+  const passes = await q(NUR, `select passed from public.skill_passes($1)`, [NUR]);
+  if (seen.rows.length || passes.rows[0].passed !== 4) throw new Error(JSON.stringify({ seen: seen.rows, passes: passes.rows }));
+  return seen;
+}, "ok");
+
+console.log("\nModule 3 content (every live challenge, graded by the real grader):");
+const live = await db.query(`
+  select c.id, c.mode, c.language, c.code, c.options, k.tests, k.setup_sql, k.solution, k.ordered, k.bug_line, k.fix_option, k.hint
+  from public.challenges c join public.challenge_keys k on k.challenge_id = c.id
+  where c.status = 'live' and c.id not like 't-%' order by c.id`);
+const noKey = await db.query(`select c.id from public.challenges c left join public.challenge_keys k on k.challenge_id = c.id where c.status = 'live' and k.challenge_id is null and c.id not like 't-%'`);
+noKey.rows.length === 0 ? ok(`${live.rows.length} live challenges, each with an answer key`) : fail(`live without a key: ${noKey.rows.map((r) => r.id).join(", ")}`);
+for (const c of live.rows) {
+  const right = c.mode === "pick" ? JSON.stringify({ line: c.bug_line, option: c.fix_option }) : c.solution;
+  const wrong = c.mode === "pick" ? JSON.stringify({ line: c.bug_line === 1 ? 2 : 1, option: (c.fix_option + 1) % c.options.length }) : c.code;
+  await expect(`${c.id}: its own answer scores 100, its starting code fails`, async () => {
+    const good = await gradeAnswer(c, c, right);
+    const bad = await gradeAnswer(c, c, wrong);
+    if (good.score !== 100 || bad.score >= 70) throw new Error(`answer ${good.score}, starting code ${bad.score}: ${JSON.stringify(bad.checks)}`);
+    return good;
+  }, "ok");
+}
 
 console.log(failures ? `\n✗ ${failures} check(s) failed` : "\n✓ all checks passed");
 process.exit(failures ? 1 : 0);
