@@ -113,7 +113,7 @@ const authError = (e: { code?: string; message: string }) => new Error(AUTH_ERRO
 
 /**
  * Creates the student's account with what they answered in onboarding. The database makes their
- * profile from these answers (private.handle_new_user); the aim isn't saved until Module 2 adds it.
+ * profile from these answers (private.handle_new_user), the aim included.
  */
 export async function signUp(input: SignUpInput, answers?: OnboardingAnswers): Promise<AuthResult> {
   if (isTestMode) return { demo: true };
@@ -128,6 +128,7 @@ export async function signUp(input: SignUpInput, answers?: OnboardingAnswers): P
         programme_id: answers?.programmeId,
         year: answers?.year,
         used_skill_ids: answers?.used ?? [],
+        aim: answers?.aimId,
       },
     },
   });
