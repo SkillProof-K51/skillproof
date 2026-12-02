@@ -5,15 +5,16 @@ import { StyleSheet, View } from "react-native";
 
 import { KINDS } from "../../components/challenges/ChallengeRow";
 import { LoadingScreen } from "../../components/challenges/LoadingScreen";
-import { Button, Card, CodeBlock, CodeEditor, EmptyState, Hero, OptionList, Screen, Text, TopBar, useToast } from "../../components/ui";
-import { getChallengeDetail, pickAnswer, submitAttempt, type ChallengeDetail } from "../../lib/challenges";
+import { Button, Card, CodeBlock, CodeEditor, Hero, OptionList, Screen, Text, TextField, TopBar, useToast } from "../../components/ui";
+import { EXPLAIN_MIN_WORDS, getChallengeDetail, pickAnswer, submitAttempt, wordCount, type ChallengeDetail } from "../../lib/challenges";
 import { useLoad } from "../../lib/useLoad";
 
 /**
  * Answering a challenge (Module 3). How depends on its mode: edit the JavaScript (hidden tests run
- * it), write the SQL (it runs on a practice copy of the tables), or tap the buggy line and pick the
- * fix (other languages). Submit sends it to the grader on the server; the score comes back from
- * there, never from this screen. `/challenges/attempt?id=<challenge>`
+ * it), write the SQL (it runs on a practice copy of the tables), tap the buggy line and pick the
+ * fix (other languages), or explain the code in your own words (graded by AI against a rubric).
+ * Submit sends it to the grader on the server; the score comes back from there, never from this
+ * screen. `/challenges/attempt?id=<challenge>`
  */
 export default function AttemptScreen() {
   const router = useRouter();
@@ -33,19 +34,21 @@ function Answer({ challenge, answer }: { challenge: ChallengeDetail; answer: Non
   const toast = useToast();
   const kind = KINDS[challenge.kind];
   const [code, setCode] = useState(answer.code);
+  const [explanation, setExplanation] = useState("");
   const [line, setLine] = useState<number | null>(null); // 0-based while picking
   const [fix, setFix] = useState<string | undefined>();
   const [sending, setSending] = useState(false);
 
   const lines = answer.code.split("\n");
+  const words = wordCount(explanation);
   const ready =
-    answer.mode === "pick" ? line !== null && fix !== undefined : answer.mode === "explain" ? false : code.trim() !== "";
+    answer.mode === "pick" ? line !== null && fix !== undefined : answer.mode === "explain" ? words >= EXPLAIN_MIN_WORDS : code.trim() !== "";
 
   const submit = async () => {
     if (!ready || sending) return;
     setSending(true);
     try {
-      const sent = answer.mode === "pick" ? pickAnswer((line ?? 0) + 1, Number(fix)) : code;
+      const sent = answer.mode === "pick" ? pickAnswer((line ?? 0) + 1, Number(fix)) : answer.mode === "explain" ? explanation : code;
       await submitAttempt(challenge, sent);
       router.replace({ pathname: "/challenges/result", params: { id: challenge.id, fresh: "1" } });
     } catch (e) {
@@ -59,7 +62,7 @@ function Answer({ challenge, answer }: { challenge: ChallengeDetail; answer: Non
     <Screen
       aboveTabBar={false}
       tint={kind.colours.page}
-      footer={<Button label={sending ? "Checking…" : "Submit"} icon="check" block disabled={!ready || sending} onPress={submit} />}
+      footer={<Button label={sending ? (answer.mode === "explain" ? "Marking…" : "Checking…") : "Submit"} icon="check" block disabled={!ready || sending} onPress={submit} />}
     >
       <Hero>
         <TopBar title={kind.label} subtitle={`${challenge.skill} · about ${challenge.minutes} min`} onBack={() => router.back()} />
@@ -111,9 +114,22 @@ function Answer({ challenge, answer }: { challenge: ChallengeDetail; answer: Non
         ) : null}
 
         {answer.mode === "explain" ? (
-          <Card>
-            <EmptyState icon="ai" title="Explain it arrives next" body="These answers are graded by AI against our rubric. That part comes in the next update." />
-          </Card>
+          <>
+            {answer.code ? (
+              <Card>
+                <CodeBlock lines={lines} language={answer.language === "sql" ? "sql" : "javascript"} accessibilityLabel="The code to explain" />
+              </Card>
+            ) : null}
+            <TextField
+              label="Your explanation"
+              rows={8}
+              value={explanation}
+              onChangeText={setExplanation}
+              editable={!sending}
+              placeholder="In your own words: what it does, and why."
+              helper={`Graded by AI against our rubric. ${words < EXPLAIN_MIN_WORDS ? `At least ${EXPLAIN_MIN_WORDS} words (${words} so far).` : `${words} words.`}`}
+            />
+          </>
         ) : null}
       </View>
     </Screen>

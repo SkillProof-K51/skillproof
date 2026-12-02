@@ -12,6 +12,7 @@ export function FormsDemo() {
   const [visible, setVisible] = useState(true);
   const [aim, setAim] = useState("internship");
   const [used, setUsed] = useState(["HTML and CSS"]);
+  const [explanation, setExplanation] = useState("");
   const [code, setCode] = useState("function total(items) {\n  return items.reduce((sum, item) => sum + item.price, 0);\n}");
   return (
     <KitSection title="Forms" components="TextField · CodeEditor · Checkbox · Switch · OptionList">
@@ -28,6 +29,7 @@ export function FormsDemo() {
       <TextField label="Password" icon="lock" secure placeholder="At least 8 characters" value={password} onChangeText={setPassword} />
       <TextField label="Matric number" value="B0325" editable={false} error="Enter all 10 characters, e.g. B032510042" onChangeText={() => {}} />
       <TextField label="Faculty" value="FTMK" editable={false} helper="From your student record — can't be edited" onChangeText={() => {}} />
+      <TextField label="Your explanation" rows={5} value={explanation} onChangeText={setExplanation} placeholder="In your own words: what it does, and why." helper="rows = several lines (Explain it, Module 3)" />
       <KitLabel>CodeEditor · Fix the bug and SQL live (Module 3)</KitLabel>
       <CodeEditor label="Your fix" value={code} onChangeText={setCode} helper="Runs against hidden tests when you submit" />
       <KitLabel>Checkbox</KitLabel>

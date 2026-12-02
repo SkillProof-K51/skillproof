@@ -13,7 +13,7 @@ export type ChallengeKind = "fix_bug" | "sql_live" | "explain_it";
 /**
  * How the answer is given and checked (public.challenges.mode): run = edit JavaScript, hidden tests
  * run it · pick = tap the buggy line, pick the fix · query = write SQL, run on a throwaway copy ·
- * explain = write an explanation, graded by AI (next update).
+ * explain = write an explanation, graded by AI against the challenge's rubric.
  */
 export type AnswerMode = "run" | "pick" | "query" | "explain";
 
@@ -91,6 +91,12 @@ export type ChallengeDetail = Challenge & {
   /** How to answer it (real data only: TEST MODE jumps straight to a demo result). */
   answer?: { mode: AnswerMode; language: string; code: string; options: string[] };
 };
+
+/** The fewest words an Explain it answer needs; the grader on the server refuses fewer (same number). */
+export const EXPLAIN_MIN_WORDS = 8;
+
+/** How many words an explanation has so far. */
+export const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 /** "1 more to Practised" / "3 more to Practised". */
 export function toPractisedLabel(s: SkillProgress): string {
