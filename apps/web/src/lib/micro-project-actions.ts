@@ -38,10 +38,14 @@ export async function saveMicroProject(input: {
   if (projectResult.error || !projectResult.data) return { ok: false, message: "Couldn’t save the project. Check the details and try again." };
 
   const projectId = projectResult.data.id;
-  const { error: deleteError } = await client.from("micro_project_skills").delete().eq("project_id", projectId);
-  if (deleteError) return { ok: false, message: "The project was saved, but its skills could not be updated. Refresh and try again." };
-  const { error: skillsError } = await client.from("micro_project_skills").insert(requiredSkillIds.map((skill_id) => ({ project_id: projectId, skill_id })));
+  const { error: skillsError } = await client.from("micro_project_skills")
+    .upsert(requiredSkillIds.map((skill_id) => ({ project_id: projectId, skill_id })), { onConflict: "project_id,skill_id", ignoreDuplicates: true });
   if (skillsError) return { ok: false, message: "The project was saved, but its skills could not be updated. Refresh and try again." };
+  const deleteSkills = client.from("micro_project_skills").delete().eq("project_id", projectId);
+  const { error: deleteError } = requiredSkillIds.length
+    ? await deleteSkills.not("skill_id", "in", `(${requiredSkillIds.join(",")})`)
+    : await deleteSkills;
+  if (deleteError) return { ok: false, message: "The project was saved, but its skills could not be updated. Refresh and try again." };
 
   revalidatePath("/mentor/micro-projects");
   revalidatePath("/company/micro-projects");

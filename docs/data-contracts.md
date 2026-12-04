@@ -46,7 +46,7 @@ catalogue is `supabase/seed.sql`. Changing a table here = a new migration in a P
 - **M5:** `passport_skills(student)` is the one place a passport's skills and evidence are summed up (Practised and Verified only; `passed` = different challenges passed, `best` = best score, `projects` = rated projects). The app reads it for the student; `public_passport(slug)` reads it for a visitor and returns only a **public** link's **shown** skills, the name and the target role — never an id or email. A new skill is shown until the student hides it.
 - **M5 skill shortage:** `skill_supply()` gives an active admin or coordinator, per role × roadmap skill, the job-ad weight, the students aiming at the role (`student_profiles.job_role_id`) and how many are Verified / Practised — counts only, no student rows (it refuses everyone else). The score is worked out in one place, `apps/web/src/lib/shortage.ts`: shortage = weight × the share not Verified; a role's gap = the sum.
 - **M4 → M5 (Fiona):** `private.submit_micro_project_rating` writes one `evidence_items` row per skill it changes from `practised` to `verified`: student, skill, `source = 'project'`, project id and title, verification rating out of 5, and the submitted work link when it is a valid HTTPS URL (otherwise null). The passport and public page show this evidence with no other change.
-- Deleting an account deletes its rows everywhere.
+- Deleting an account deletes its rows everywhere when the related records allow it. A mentor who owns micro-projects must hand them over first; project ownership uses restrict rules so its applications, deliverables and ratings are preserved.
 
 ## Plugging your module in
 

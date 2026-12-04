@@ -425,16 +425,25 @@ await expect("the mentor verifies practised required skills after the resubmissi
 }, "ok");
 await expect("the successful rating completes the application", () => q(AINA, `select status from public.applications where id = $1 and status = 'completed'`, [APPLICATION]), "rows:1");
 await expect("the required practised skill becomes verified", () => q(AINA, `select status from public.student_skills where student_id = $1 and skill_id = 'git' and status = 'verified'`, [AINA]), "rows:1");
-const hasEvidenceItems = (await db.query(`select to_regclass('public.evidence_items') is not null as present`)).rows[0]?.present;
-if (hasEvidenceItems) {
-  await expect("a verified project skill records passport evidence", () => q(AINA,
-    `select id from public.evidence_items
-     where student_id = $1 and skill_id = 'git' and source = 'project'
-       and project_id = $2 and title = 'Git starter' and rating = 4 and out_of = 5
-       and link = 'https://aina.example/revised'`, [AINA, PROJECT]), "rows:1");
-} else {
-  console.log("  · passport evidence check skipped (M5 evidence_items migration is not in this branch yet)");
-}
+await expect("a verified project skill records passport evidence", () => q(AINA,
+  `select id from public.evidence_items
+   where student_id = $1 and skill_id = 'git' and source = 'project'
+     and project_id = $2 and title = 'Git starter' and rating = 4 and out_of = 5
+     and link = 'https://aina.example/revised'`, [AINA, PROJECT]), "rows:1");
+
+await q(MENTOR, `insert into public.micro_projects (id, owner_id, title, summary, status) values ('00000000-0000-4000-8000-0000000000e1', $1, 'Second Git project', 'A second project for an already verified skill', 'open')`, [MENTOR]);
+await q(MENTOR, `insert into public.micro_project_skills (project_id, skill_id) values ('00000000-0000-4000-8000-0000000000e1', 'git')`);
+await expect("a student with a verified required skill can apply to a second project", () => q(AINA,
+  `insert into public.applications (owner_id, project_id) values ($1, '00000000-0000-4000-8000-0000000000e1')`, [AINA]), "affected:1");
+const verifiedApplication = (await db.query(`select id from public.applications where project_id = '00000000-0000-4000-8000-0000000000e1' and owner_id = '${AINA}'`)).rows[0]?.id;
+await q(MENTOR, `update public.applications set status = 'accepted' where id = $1`, [verifiedApplication]);
+const verifiedDeliverable = '00000000-0000-4000-8000-0000000000e2';
+await q(AINA, `insert into public.deliverables (id, owner_id, application_id, attempt, link, reflection) values ($1, $2, $3, 1, 'https://aina.example/second-git', 'I completed a second Git project.')`, [verifiedDeliverable, AINA, verifiedApplication]);
+await expect("a 5/5 rating passes when the required skill is already verified", async () => {
+  const result = await q(MENTOR, `select public.submit_micro_project_rating($1, $2::smallint[], '') as score`, [verifiedDeliverable, [5, 5, 5, 5, 5]]);
+  if (result.rows[0]?.score !== 5) throw new Error(`score was ${result.rows[0]?.score}`);
+  return result;
+}, "ok");
 
 await q(MENTOR, `insert into public.micro_projects (id, owner_id, title, summary, status) values ($1, $2, 'Not-yet verification case', 'A deliberate access-check fixture', 'open')`, [NOT_YET_PROJECT, MENTOR]);
 await q(MENTOR, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'react')`, [NOT_YET_PROJECT]);

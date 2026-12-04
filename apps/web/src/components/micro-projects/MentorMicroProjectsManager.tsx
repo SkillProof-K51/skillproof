@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +16,7 @@ import type { MentorApplication, MicroProject, MicroProjectSkill, MicroProjectSt
 import { decideMicroProjectApplication, deleteMicroProject, saveMicroProject, setMicroProjectStatus } from "@/lib/micro-project-actions";
 
 const statusLabels: Record<MicroProjectStatus, string> = { draft: "Draft", open: "Open", closed: "Closed" };
+const applicationStatusLabels = { applied: "Applied", accepted: "Accepted", rejected: "Rejected", withdrawn: "Withdrawn", completed: "Completed" } as const;
 const notifyResult = (result: { ok: boolean; message: string }) => {
   if (result.ok) toast.success(result.message);
   else toast.error(result.message);
@@ -69,7 +72,6 @@ export function MentorMicroProjectsManager({
   });
 
   const removeProject = (project: MicroProject) => {
-    if (!window.confirm(`Delete “${project.title}”?`)) return;
     startTransition(async () => {
       const result = await deleteMicroProject(project.id);
       notifyResult(result);
@@ -108,11 +110,9 @@ export function MentorMicroProjectsManager({
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {skills.map((skill) => (
                   <Label key={skill.id} className="rounded-lg border border-border p-3">
-                    <Input
-                      type="checkbox"
-                      className="size-4 accent-primary"
+                    <Checkbox
                       checked={requiredSkillIds.includes(skill.id)}
-                      onChange={(event) => setRequiredSkillIds((current) => event.target.checked
+                      onCheckedChange={(checked) => setRequiredSkillIds((current) => checked
                         ? [...current, skill.id]
                         : current.filter((id) => id !== skill.id))}
                     />
@@ -147,7 +147,19 @@ export function MentorMicroProjectsManager({
                 {project.status === "open"
                   ? <Button variant="outline" size="sm" disabled={pending} onClick={() => updateStatus(project.id, "closed")}>Close applications</Button>
                   : <Button variant="outline" size="sm" disabled={pending} onClick={() => updateStatus(project.id, "open")}>Open applications</Button>}
-                <Button variant="destructive" size="sm" disabled={pending} onClick={() => removeProject(project)}>Delete</Button>
+                <Dialog>
+                  <DialogTrigger render={<Button variant="destructive" size="sm" disabled={pending} />}>Delete</DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Delete “{project.title}”?</DialogTitle>
+                      <DialogDescription>This project and its required skill links will be removed. Projects with applications are kept by the database.</DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                      <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+                      <DialogClose render={<Button variant="destructive" onClick={() => removeProject(project)} />}>Delete</DialogClose>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
                 <span className="self-center text-sm text-muted-foreground">{project.applicationCount} applications</span>
               </div>
             </CardContent>
@@ -163,7 +175,7 @@ export function MentorMicroProjectsManager({
               <div className="flex flex-col gap-1">
                 <p className="font-medium">{application.studentName} · {application.projectTitle}</p>
                 <p className="text-sm text-muted-foreground">{application.message || "No message included."}</p>
-                <Badge variant={application.status === "accepted" ? "success" : "outline"}>{application.status}</Badge>
+                <Badge variant={application.status === "accepted" ? "success" : "outline"}>{applicationStatusLabels[application.status]}</Badge>
               </div>
               {application.status === "applied" ? (
                 <div className="flex gap-2">
