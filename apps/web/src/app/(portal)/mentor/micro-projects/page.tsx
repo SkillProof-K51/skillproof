@@ -1,27 +1,28 @@
 import type { Metadata } from "next";
 
-import { MicroProjectsTable } from "@/components/micro-projects/MicroProjectsTable";
+import { MentorMicroProjectsManager } from "@/components/micro-projects/MentorMicroProjectsManager";
 import { PageHeader } from "@/components/portal/PageHeader";
 import { requireAccount } from "@/lib/account";
-import { getMentorMicroProjects } from "@/lib/micro-projects";
+import { getMentorApplications, getMentorMicroProjects, getMicroProjectSkills } from "@/lib/micro-projects";
 
 export const metadata: Metadata = { title: "Micro-projects · SkillProof Portal" };
 
-/** A mentor's projects and application counts. Ratings and verification are a later workflow. */
+/** A mentor manages projects and decides incoming applications. */
 export default async function MentorMicroProjectsPage() {
   const account = await requireAccount(["mentor"]);
   const projects = await getMentorMicroProjects(account.id);
+  const [skills, applications] = await Promise.all([
+    getMicroProjectSkills(),
+    getMentorApplications(account.id, projects),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Micro-projects"
-        description="Manage your short projects and keep track of student applications. A rating of 3 out of 5 or more verifies the skill."
+        description="Create projects, choose the skills they need, manage applications, and open or close them for students."
       />
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-muted-foreground">Your projects · {projects.length}</h2>
-        <MicroProjectsTable projects={projects} />
-      </section>
+      <MentorMicroProjectsManager projects={projects} skills={skills} applications={applications} />
     </div>
   );
 }
