@@ -19,7 +19,7 @@ import {
 } from "../../components/ui";
 import { getMyAccount } from "../../lib/auth";
 import { getHomeData, greetingFor, mascotLine, nextUnlock } from "../../lib/home";
-import { useLoad } from "../../lib/useLoad";
+import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
 
 // The slider: the top open matches, then the next locked one as a goal. Everything else → "See all".
 const SLIDER_OPEN = 3;
@@ -32,11 +32,14 @@ const SLIDER_LOCKED = 1;
  */
 export default function HomeScreen() {
   const router = useRouter();
-  const data = getHomeData();
+  const { data, error, reload, refresh } = useLoad(getHomeData);
+  useRefreshOnFocus(refresh);
 
+  if (error) return <HomeEmpty homeError={error} onRetry={reload} />;
+  if (data === undefined) return <HomeEmpty loading />;
   if (!data) return <HomeEmpty />;
   const { student, readiness, todaysChallenge, microProjects, passport } = data;
-  // The list arrives ranked by the fit engine; Home only picks what goes in the slider.
+  // Show live project cards without implying a Fit score until Module 2 supplies project matching.
   const slider = [
     ...microProjects.filter((p) => !p.lockedBy).slice(0, SLIDER_OPEN),
     ...microProjects.filter((p) => p.lockedBy).slice(0, SLIDER_LOCKED),
@@ -95,7 +98,7 @@ export default function HomeScreen() {
               renderItem={(project, i) => (
                 <ProjectCard
                   project={project}
-                  eyebrow={i === 0 ? "Best match" : "Good fit"}
+                  eyebrow={project.fitPercent === undefined ? "Open project" : i === 0 ? "Best match" : "Good fit"}
                   onView={openProjects}
                   onPractise={openChallenges}
                   style={styles.fill}
@@ -117,7 +120,7 @@ export default function HomeScreen() {
  * Outside TEST MODE until Modules 2–4 fill Home: who is signed in, read back from the database —
  * proof that sign-up made their profile — and what will appear here.
  */
-function HomeEmpty() {
+function HomeEmpty({ homeError, loading, onRetry }: { homeError?: string; loading?: boolean; onRetry?: () => void }) {
   const { data: account, error, reload } = useLoad(getMyAccount);
   return (
     <Screen>
@@ -126,20 +129,21 @@ function HomeEmpty() {
       </Hero>
       <View style={styles.content}>
         <Card>
-          {error ? (
+          {homeError || error ? (
             <>
               <Text variant="heading">Couldn’t load your profile</Text>
               <Text variant="small" color="secondary" style={styles.emptyBody}>
-                {error}
+                {homeError ?? error}
               </Text>
-              <Button label="Try again" variant="secondary" onPress={reload} style={styles.emptyAction} />
+              <Button label="Try again" variant="secondary" onPress={onRetry ?? reload} style={styles.emptyAction} />
             </>
+          ) : loading ? (
+            <Text variant="small" color="secondary">Loading your skills and projects…</Text>
           ) : (
             <>
               <Text variant="heading">{account?.jobRole ? `Working towards ${account.jobRole}` : "You’re in"}</Text>
               <Text variant="small" color="secondary" style={styles.emptyBody}>
-                Your readiness, today’s challenge and projects appear here as Modules 2–4 are built. To preview them
-                with demo data, set EXPO_PUBLIC_TEST_MODE=1 in apps/mobile/.env and restart the dev server.
+                Choose a target role and build your skill record to see your real readiness, challenges and projects here.
               </Text>
             </>
           )}

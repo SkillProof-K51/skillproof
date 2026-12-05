@@ -1,6 +1,12 @@
 import type { TodaysChallenge } from "./challenges";
+import { getChallengesData } from "./challenges";
 import { demoHome } from "./demo/home";
+import { readiness } from "./fitEngine";
+import { getPassportData } from "./passport";
+import { getProjectBoardData } from "./projects";
+import { supabase } from "./supabase";
 import { isTestMode } from "./testMode";
+import { getMyAccount } from "./auth";
 
 export type MicroProject = {
   id: string;
@@ -30,19 +36,67 @@ export type HomeData = {
   };
   /** null = Module 3 has no challenge for today; the card is hidden. */
   todaysChallenge: TodaysChallenge | null;
-  /** Already ranked by the fit engine (Module 2), best first. Home features the first open one. */
+  /** Real open projects; project fit scores are omitted until Module 2 supplies matching results. */
   microProjects: MicroProject[];
   /** Counts of the student's skills by status, and the skill most recently Verified (Module 5). */
   passport: { verified: number; practised: number; latestVerified?: string };
 };
 
 /**
- * Returns the Home data, or null when there is nothing to show yet.
- * TODO (Modules 2–4): build it from the signed-in student's readiness (fit engine), today's
- * challenge and matched projects; keep the demo branch behind the TEST MODE flag only.
+ * Returns Home data, or null when the signed-in account has no student passport to display.
+ * Live values come from the account, roadmap, challenge, project and passport data services.
  */
-export function getHomeData(): HomeData | null {
-  return isTestMode ? demoHome : null;
+export async function getHomeData(): Promise<HomeData | null> {
+  if (isTestMode) return demoHome;
+  const account = await getMyAccount();
+  if (!account || account.role !== "student") return null;
+  const db = supabase();
+  const [passport, challengeData, projectBoard, studentProfile] = await Promise.all([
+    getPassportData(),
+    getChallengesData(),
+    getProjectBoardData(),
+    db.from("student_profiles").select("job_role_id").maybeSingle<{ job_role_id: string | null }>(),
+  ]);
+  if (studentProfile.error) throw new Error(`Couldn’t load your target role: ${studentProfile.error.message}`);
+  if (!passport) return null;
+
+  const roleId = studentProfile.data?.job_role_id;
+  const roadmap = roleId
+    ? await db.from("job_role_skills").select("position, weight, skills(id, name)").eq("job_role_id", roleId).order("position")
+    : { data: [], error: null };
+  if (roadmap.error) throw new Error(`Couldn’t load your roadmap: ${roadmap.error.message}`);
+  const statuses = await db.from("student_skills").select("skill_id, status");
+  if (statuses.error) throw new Error(`Couldn’t load your skill statuses: ${statuses.error.message}`);
+
+  const statusById = new Map((statuses.data ?? []).map((row) => [row.skill_id, row.status]));
+  const skills = ((roadmap.data ?? []) as unknown as { weight: number; skills: { id: string; name: string } | null }[])
+    .flatMap((row) => row.skills ? [{ id: row.skills.id, name: row.skills.name, weight: row.weight, status: (statusById.get(row.skills.id) ?? "not_yet") as "not_yet" | "practised" | "verified" }] : []);
+  const percent = readiness(skills, Object.fromEntries(skills.map((skill) => [skill.id, skill.weight])));
+  const appliedIds = new Set(projectBoard.applications.map((application) => application.projectId));
+  const projects = projectBoard.projects.filter((project) => !appliedIds.has(project.id));
+  const initials = account.fullName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+  const latestVerified = passport.skills.find((skill) => skill.status === "verified")?.skill;
+
+  return {
+    student: {
+      firstName: account.firstName,
+      initials,
+      role: account.jobRole ?? "your target role",
+      pathLabel: account.jobRole ? `${account.jobRole} path` : "Choose a target role",
+    },
+    readiness: {
+      percent,
+      readyAt: 70,
+      skills: skills.map(({ name, status, weight }) => ({ name, status, weight })),
+    },
+    todaysChallenge: challengeData?.today ?? null,
+    microProjects: projects.map(({ id, title, skillsLabel, lockedBy, fitPercent, placesLeft }) => ({ id, title, skillsLabel, lockedBy, fitPercent, placesLeft })),
+    passport: {
+      verified: passport.skills.filter((skill) => skill.status === "verified").length,
+      practised: passport.skills.filter((skill) => skill.status === "practised").length,
+      latestVerified,
+    },
+  };
 }
 
 /**

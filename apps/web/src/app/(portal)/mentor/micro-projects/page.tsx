@@ -1,28 +1,19 @@
 import type { Metadata } from "next";
 
-import { MentorMicroProjectsManager } from "@/components/micro-projects/MentorMicroProjectsManager";
-import { PageHeader } from "@/components/portal/PageHeader";
+import { MentorApplicationsWorkspace } from "@/components/micro-projects/MentorApplicationsWorkspace";
 import { requireAccount } from "@/lib/account";
-import { getMentorApplications, getMentorMicroProjects, getMicroProjectSkills } from "@/lib/micro-projects";
+import { getMentorApplications, getMentorDeliverables, getMentorMicroProjects } from "@/lib/micro-projects";
 
 export const metadata: Metadata = { title: "Micro-projects · SkillProof Portal" };
 
-/** A mentor manages projects and decides incoming applications. */
+/** A mentor reviews applicants and rates student hand-ins. */
 export default async function MentorMicroProjectsPage() {
   const account = await requireAccount(["mentor"]);
   const projects = await getMentorMicroProjects(account.id);
-  const [skills, applications] = await Promise.all([
-    getMicroProjectSkills(),
+  const [applications, deliverables] = await Promise.all([
     getMentorApplications(account.id, projects),
+    getMentorDeliverables(account.id),
   ]);
 
-  return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Micro-projects"
-        description="Create projects, choose the skills they need, manage applications, and open or close them for students."
-      />
-      <MentorMicroProjectsManager projects={projects} skills={skills} applications={applications} />
-    </div>
-  );
+  return <MentorApplicationsWorkspace projects={projects} applications={applications} deliverables={deliverables} />;
 }
