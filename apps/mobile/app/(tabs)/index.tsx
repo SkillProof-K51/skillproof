@@ -19,7 +19,7 @@ import {
 } from "../../components/ui";
 import { getMyAccount } from "../../lib/auth";
 import { getHomeData, greetingFor, mascotLine, nextUnlock } from "../../lib/home";
-import { useLoad } from "../../lib/useLoad";
+import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
 
 // The slider: the top open matches, then the next locked one as a goal. Everything else → "See all".
 const SLIDER_OPEN = 3;
@@ -32,9 +32,10 @@ const SLIDER_LOCKED = 1;
  */
 export default function HomeScreen() {
   const router = useRouter();
-  const data = getHomeData();
+  const { data, error, reload, refresh } = useLoad(getHomeData);
+  useRefreshOnFocus(refresh);
 
-  if (!data) return <HomeEmpty />;
+  if (!data || error) return <HomeEmpty loading={data === undefined && !error} loadError={error} retry={reload} />;
   const { student, readiness, todaysChallenge, microProjects, passport } = data;
   // The list arrives ranked by the fit engine; Home only picks what goes in the slider.
   const slider = [
@@ -96,7 +97,7 @@ export default function HomeScreen() {
                 <ProjectCard
                   project={project}
                   eyebrow={i === 0 ? "Best match" : "Good fit"}
-                  onView={openProjects}
+                  onView={() => router.push({ pathname: "/projects/[id]", params: { id: project.id, returnTo: "home" } })}
                   onPractise={openChallenges}
                   style={styles.fill}
                 />
@@ -106,18 +107,19 @@ export default function HomeScreen() {
         ) : null}
 
         {/* Passport snapshot (Module 5) */}
-        <SectionHeader title="Your passport" />
-        <PassportCard passport={passport} onPress={() => router.push("/passport")} />
+        {passport && (
+          <>
+            <SectionHeader title="Your passport" />
+            <PassportCard passport={passport} onPress={() => router.push("/passport")} />
+          </>
+        )}
       </View>
     </Screen>
   );
 }
 
-/**
- * Outside TEST MODE until Modules 2–4 fill Home: who is signed in, read back from the database —
- * proof that sign-up made their profile — and what will appear here.
- */
-function HomeEmpty() {
+function HomeEmpty({ loading, loadError, retry }: { loading: boolean; loadError?: string; retry: () => void }) {
+  const router = useRouter();
   const { data: account, error, reload } = useLoad(getMyAccount);
   return (
     <Screen>
@@ -126,21 +128,23 @@ function HomeEmpty() {
       </Hero>
       <View style={styles.content}>
         <Card>
-          {error ? (
+          {loading ? (
+            <Text color="secondary">Loading your readiness…</Text>
+          ) : loadError || error ? (
             <>
               <Text variant="heading">Couldn’t load your profile</Text>
               <Text variant="small" color="secondary" style={styles.emptyBody}>
-                {error}
+                {loadError ?? error}
               </Text>
-              <Button label="Try again" variant="secondary" onPress={reload} style={styles.emptyAction} />
+              <Button label="Try again" variant="secondary" onPress={loadError ? retry : reload} style={styles.emptyAction} />
             </>
           ) : (
             <>
-              <Text variant="heading">{account?.jobRole ? `Working towards ${account.jobRole}` : "You’re in"}</Text>
+              <Text variant="heading">Choose your target role</Text>
               <Text variant="small" color="secondary" style={styles.emptyBody}>
-                Your readiness, today’s challenge and projects appear here as Modules 2–4 are built. To preview them
-                with demo data, set EXPO_PUBLIC_TEST_MODE=1 in apps/mobile/.env and restart the dev server.
+                Your readiness shows how close you are to the skills your target role needs.
               </Text>
+              <Button label="Choose target role" onPress={() => router.push("/profile/target-role")} style={styles.emptyAction} />
             </>
           )}
         </Card>

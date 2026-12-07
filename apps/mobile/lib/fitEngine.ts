@@ -1,4 +1,5 @@
 export type SkillStatus = "verified" | "practised" | "not_yet";
+export const READY_AT = 70;
 
 export type SkillProgress = {
   id: string;
@@ -34,12 +35,28 @@ export function readiness(
 
   if (totalWeight === 0) return 0;
 
-  return Math.floor((earnedWeight / totalWeight) * 100);
+  return Math.floor((earnedWeight * 100) / totalWeight);
 }
 
 /** A student is Ready at 70% or above. */
 export function isReady(percent: number): boolean {
-  return percent >= 70;
+  return percent >= READY_AT;
+}
+
+export function pointsToReady(percent: number): number {
+  return Math.max(0, READY_AT - percent);
+}
+
+/**
+ * Project requirements count equally. Missing statuses earn zero.
+ * Verified + Practised + Not yet = 50%; Practised alone = 50%; no requirements = 0%.
+ */
+export function fit(projectSkills: readonly string[], studentStatuses: ReadonlyMap<string, SkillStatus>): number {
+  const ids = [...new Set(projectSkills)];
+  return readiness(
+    ids.map((id) => ({ id, status: studentStatuses.get(id) ?? "not_yet" })),
+    Object.fromEntries(ids.map((id) => [id, 1])),
+  );
 }
 
 /*

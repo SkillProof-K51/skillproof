@@ -44,7 +44,7 @@ Each one shows a pattern end to end on demo data (TEST MODE). Open it from the t
 | Challenges | `app/(tabs)/challenges.tsx` | a module home: plain title, today's card, a progress list, `SegmentedControl` filter + list, `EmptyState` |
 | Challenge page | `app/challenges/[id].tsx` | a detail page: its kind's pastel fading down the page (`<Screen tint>`), a big icon on a white circle, cards, and the main action pinned at the bottom (`<Screen footer>`) |
 | Result | `app/challenges/result.tsx` | an outcome in two beats: the celebration (the skill's badge pops open: `<SkillBadge status="practised" from="not_yet">`), then the details. Module 4's Verified result is the same with `status="verified" from="practised"` |
-| Progress | `app/progress.tsx` | a report screen: a big number with a `StackedBar` by kind and its legend, a `LineChart` on its true scale with a reference line, then a list (from Home's "See all") |
+| Readiness | `app/progress.tsx` | a half-ring gauge, a weighted skill list with status badges, and a score explanation (from the Profile ring or Home's readiness sheet) |
 | Skill Passport | `app/(tabs)/passport.tsx` | a badge per roadmap skill (`SkillBadge` grid, data from `passportBadges()` in `lib/`), then settings with consequences: a `Switch` behind a consent `Dialog`, a `BottomSheet` of `Checkbox`es, save → toast, the share sheet, `QrCode` |
 
 ## Every component, live: `/kit`

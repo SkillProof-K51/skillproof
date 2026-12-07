@@ -14,6 +14,7 @@ import { AiUnavailable, geminiJudge, gradeAnswer } from "../supabase/functions/_
 import { explainPrompt } from "../supabase/functions/_shared/grade/explain.mts";
 import { proveChallenge } from "../supabase/functions/_shared/grade/prove.mts";
 import { shortageReport } from "../apps/web/src/lib/shortage.ts";
+import { fit } from "../apps/mobile/lib/fitEngine.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite();
@@ -142,7 +143,7 @@ const WANT = {
   "authenticated:INSERT": ["job_role_skills", "job_roles", "programmes", "skills"],
   "authenticated:UPDATE": [
     "companies(document_path,join_code,name,ssm_no,website)", "coordinators(faculty)", "job_role_skills", "job_roles",
-    "mentors(job_title)", "profiles(full_name,role,status)", "programmes", "skills", "student_profiles(aim,job_role_id,programme_id,year)",
+    "mentors(job_title)", "profiles(full_name,role,status)", "programmes", "skills", "student_profiles(aim,job_role_id,programme_id,used_skill_ids,year)",
   ],
   "authenticated:DELETE": ["job_role_skills", "job_roles", "mentors", "programmes", "skills"],
 };
@@ -269,8 +270,16 @@ await expect("an unapproved company is no admin", async () => {
 console.log("\nstudent_profiles:");
 await expect("Aina reads only her own", () => q(AINA, `select id from public.student_profiles`), "rows:1");
 await expect("Aina changes her target role", () => q(AINA, `update public.student_profiles set job_role_id = 'data' where id = $1`, [AINA]), "affected:1");
+await expect("Hariz cannot change Aina's target role", () => q(HARIZ, `update public.student_profiles set job_role_id = 'web' where id = $1`, [AINA]), "affected:0");
+await expect("Aina cannot select a role missing from the catalogue", () => q(AINA, `update public.student_profiles set job_role_id = 'ghost' where id = $1`, [AINA]), "refused:23503");
 await expect("Aina cannot change Hariz's", () => q(AINA, `update public.student_profiles set year = 4 where id = $1`, [HARIZ]), "affected:0");
-await expect("Aina cannot rewrite the skills she said she'd used", () => q(AINA, `update public.student_profiles set used_skill_ids = '{react}' where id = $1`, [AINA]), "refused:42501");
+await expect("Aina changes her own programme and year together", () => q(AINA, `update public.student_profiles set programme_id = 'networking', year = 3 where id = $1`, [AINA]), "affected:1");
+await expect("Aina cannot save a year outside the allowed range", () => q(AINA, `update public.student_profiles set year = 5 where id = $1`, [AINA]), "refused:23514");
+await expect("Aina can edit her own used skills", () => q(AINA, `update public.student_profiles set used_skill_ids = '{react,git}' where id = $1`, [AINA]), "affected:1");
+await expect("Hariz cannot edit Aina's used skills", () => q(HARIZ, `update public.student_profiles set used_skill_ids = '{react}' where id = $1`, [AINA]), "affected:0");
+await expect("Used skills reject an unknown ID", () => q(AINA, `update public.student_profiles set used_skill_ids = '{react,cobol}' where id = $1`, [AINA]), "refused:23514");
+await expect("Used skills reject duplicates", () => q(AINA, `update public.student_profiles set used_skill_ids = '{react,react}' where id = $1`, [AINA]), "refused:23514");
+await expect("Aina can clear her own used skills", () => q(AINA, `update public.student_profiles set used_skill_ids = '{}' where id = $1`, [AINA]), "affected:1");
 await expect("Aina sets her career aim", () => q(AINA, `update public.student_profiles set aim = 'freelance' where id = $1`, [AINA]), "affected:1");
 await expect("Aina cannot set Hariz's career aim", () => q(AINA, `update public.student_profiles set aim = 'freelance' where id = $1`, [HARIZ]), "affected:0");
 await expect("an aim outside the three choices is refused", () => q(AINA, `update public.student_profiles set aim = 'astronaut' where id = $1`, [AINA]), "refused:23514");
@@ -372,6 +381,24 @@ await q(MENTOR, `insert into public.micro_project_skills (project_id, skill_id) 
 await q(MENTOR2, `insert into public.micro_projects (id, owner_id, title, summary, status) values ($1, $2, 'Other mentor project', 'Owned by another mentor', 'open')`, [OTHER_PROJECT, MENTOR2]);
 await q(MENTOR2, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'git')`, [OTHER_PROJECT]);
 await expect("a student sees open projects only", () => q(AINA, `select id from public.micro_projects`), "rows:3");
+console.log("\nModule 2 saved matches and Fit:");
+const saveMatch = (actor, owner, project) => q(actor,
+  `insert into public.saved_matches (owner_id, project_id) values ($1, $2) on conflict do nothing`, [owner, project]);
+await expect("Aina saves an open project", () => saveMatch(AINA, AINA, PROJECT), "affected:1");
+await expect("Retrying save does not duplicate a match", () => saveMatch(AINA, AINA, PROJECT), "affected:0");
+await expect("Hariz can save the same project for himself", () => saveMatch(HARIZ, HARIZ, PROJECT), "affected:1");
+await expect("Hariz cannot save a project for Aina", () => saveMatch(HARIZ, AINA, OTHER_PROJECT), "refused:42501");
+await expect("A draft project cannot be saved", () => saveMatch(AINA, AINA, DRAFT_PROJECT), "refused:42501");
+await expect("Hariz only sees his own saved match", () => q(HARIZ, `select owner_id from public.saved_matches`), "rows:1");
+await expect("Hariz cannot remove Aina's save", () => q(HARIZ, `delete from public.saved_matches where owner_id = $1`, [AINA]), "affected:0");
+await expect("Visitors cannot read saved matches", () => q(null, `select project_id from public.saved_matches`), "refused:42501");
+await expect("Aina can remove her saved match", () => q(AINA, `delete from public.saved_matches where project_id = $1`, [PROJECT]), "affected:1");
+await expect("Aina removing her match leaves Hariz's matching project saved", () => q(HARIZ, `select project_id from public.saved_matches where project_id = $1`, [PROJECT]), "rows:1");
+const statusesForFit = new Map([["git", "verified"], ["react", "practised"], ["php", "verified"]]);
+await expect("Fit weights project skills equally, ignores unrelated status and counts missing as zero", () => {
+  if (fit(["git", "react", "sql"], statusesForFit) !== 50 || fit([], statusesForFit) !== 0 ||
+      fit(["git", "git", "sql"], statusesForFit) !== 50) throw new Error("unexpected Fit result");
+}, "ok");
 await expect("a student reads an open project's skills", () => q(AINA, `select skill_id from public.micro_project_skills where project_id = $1`, [LOCKED_PROJECT]), "rows:1");
 await expect("the mentor manages their own projects only", () => q(MENTOR, `select id from public.micro_projects`), "rows:3");
 await expect("another mentor cannot see the first mentor's projects", () => q(MENTOR2, `select id from public.micro_projects where id = $1`, [PROJECT]), "rows:0");

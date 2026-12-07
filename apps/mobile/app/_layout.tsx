@@ -55,6 +55,8 @@ export default function RootLayout() {
               <Stack.Screen name="projects/verified/[id]" />
               <Stack.Screen name="projects/rating/[id]" />
               <Stack.Screen name="progress" />
+              <Stack.Screen name="profile/target-role" />
+              <Stack.Screen name="profile/study-details" />
             </Stack.Protected>
             <Stack.Screen name="kit" />
           </Stack>

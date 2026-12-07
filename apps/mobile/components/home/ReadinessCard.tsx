@@ -64,7 +64,7 @@ export function ReadinessCard({ readiness, pathLabel, onPressRoadmap, onPressNex
                   <Icon name="arrow-right" size={ARROW} />
                 </Pressable>
               ) : (
-                <Text variant="subheading">Every skill is Verified</Text>
+                <Text variant="subheading">{skills.length ? "Every skill is Verified" : "No roadmap yet"}</Text>
               )}
             </View>
             <Text variant="caption" color="secondary">

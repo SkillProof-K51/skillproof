@@ -1,21 +1,28 @@
 import { colors, gap, layout, space } from "@skillproof/tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Fragment } from "react";
+import { Fragment, useCallback } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Button, Card, Chip, Divider, EmptyState, Hero, Icon, ListRow, Screen, SkillLogo, StatusBadge, Text, TopBar } from "../../components/ui";
-import { getProject } from "../../lib/projects";
+import { SavedMatchButton } from "../../components/profile/SavedMatchButton";
+import { loadProjectMatches } from "../../lib/projects";
+import { isTestMode } from "../../lib/testMode";
+import { useLoad } from "../../lib/useLoad";
 
 const DIVIDER_INSET = space.xl;
 const PROJECT_ICON_SIZE = space.xl * 3;
+const BRIEFCASE_SIZE = 28;
 
 /** M4 project detail: fit, skills, mentor, deliverables and rubric, with Apply pinned below. */
 export default function ProjectDetailScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const project = id ? getProject(id) : null;
-  const back = () => router.dismissTo("/(tabs)/projects");
+  const { id, returnTo } = useLocalSearchParams<{ id: string; returnTo?: string }>();
+  const load = useCallback(async () => id ? (await loadProjectMatches([id]))[0] ?? null : null, [id]);
+  const { data: project, error, reload } = useLoad(load);
+  const back = () => router.dismissTo(returnTo === "home" ? "/" : "/(tabs)/projects");
 
+  if (error) return <Screen aboveTabBar={false}><Hero><TopBar title="Micro-project" onBack={back} /></Hero><View style={styles.content}><EmptyState title="Couldn't load this project" body={error} action={{ label: "Try again", onPress: reload }} /></View></Screen>;
+  if (project === undefined) return <Screen aboveTabBar={false}><Hero><TopBar title="Micro-project" onBack={back} /></Hero><View style={styles.content}><Text color="secondary">Loading project…</Text></View></Screen>;
   if (!project) return <MissingProject onBack={back} />;
 
   const locked = !!project.lockedBy;
@@ -27,44 +34,50 @@ export default function ProjectDetailScreen() {
       aboveTabBar={false}
       tint={colors.status.practised.bg}
       footer={<View style={styles.footer}>
-        {locked ? <Text variant="small" color="secondary" align="center">Practise {project.requiredSkills.filter((skill) => skill.status === "not_yet").map((skill) => skill.name).join(", ")} to unlock Apply.</Text> : null}
-        <Button label={locked ? "Practise required skills" : "Apply with my passport"} disabled={locked} block onPress={locked ? practise : apply} />
+        <SavedMatchButton key={project.id} projectId={project.id} />
+        {isTestMode && <>
+          {locked ? <Text variant="small" color="secondary" align="center">Practise {project.requiredSkills.filter((skill) => skill.status === "not_yet").map((skill) => skill.name).join(", ")} to unlock Apply.</Text> : null}
+          <Button label={locked ? "Practise required skills" : "Apply with my passport"} disabled={locked} block onPress={locked ? practise : apply} />
+        </>}
       </View>}
     >
       <Hero>
-        <TopBar title="Micro-project" subtitle={`${project.partner} · ${project.duration}`} onBack={back} />
+        <TopBar title="Micro-project" subtitle={[project.partner, project.duration].filter(Boolean).join(" · ") || undefined} onBack={back} />
       </Hero>
       <View style={styles.content}>
         <Card style={styles.projectCard}>
-          <View style={styles.projectIcon}><Icon name="briefcase" size={28} color={colors.accent.brand} /></View>
+          <View style={styles.projectIcon}><Icon name="briefcase" size={BRIEFCASE_SIZE} color={colors.accent.brand} /></View>
           <Text variant="heading">{project.title}</Text>
           <Text variant="body" color="secondary">{project.summary}</Text>
-          <View style={styles.meta}>
-            <Chip label={`${project.placesLeft ?? 2} places left`} tone="practised" />
+          {isTestMode ? <View style={styles.meta}>
+            {project.placesLeft !== undefined && <Chip label={`${project.placesLeft} places left`} tone="practised" />}
             <Chip label={project.duration} tone="neutral" icon="clock" />
-          </View>
+          </View> : project.description ? <Text variant="small">{project.description}</Text> : null}
         </Card>
 
         <Card style={styles.card}>
           <View style={styles.row}>
-            <Text variant="subheading" style={styles.flex}>Why it fits you</Text>
+            <Text variant="subheading" style={styles.flex}>Project fit</Text>
             <Chip label={`Fit ${project.fitPercent}%`} tone="verified" />
           </View>
-          <Text variant="small" color="secondary">It checks the skills you&apos;re strongest in on your roadmap, and it&apos;s short enough for a semester.</Text>
-          <Text variant="caption" color="secondary">Fit comes from your skills and your target role.</Text>
+          <Text variant="small" color="secondary">
+            {project.requiredSkills.length
+              ? "Each required skill counts equally. Verified counts in full, Practised counts half, and Not yet counts zero."
+              : "This project hasn’t listed any required skills yet."}
+          </Text>
         </Card>
 
         <Card style={styles.card}>
-          <Text variant="label" color="secondary">Skills it verifies</Text>
+          <Text variant="label" color="secondary">Required skills</Text>
           {project.requiredSkills.map((skill, index) => (
             <Fragment key={skill.id}>
               {index ? <Divider inset={DIVIDER_INSET} /> : null}
-              <ListRow title={skill.name} subtitle={skill.status === "verified" ? "Already verified · more evidence" : skill.status === "practised" ? "Practised when you pass" : "Practise this skill to unlock Apply"} leading={<SkillLogo skill={skill.name} />} trailing={<StatusBadge status={skill.status} />} onPress={skill.status === "not_yet" ? practise : undefined} />
+              <ListRow title={skill.name} leading={<SkillLogo skill={skill.name} />} trailing={<StatusBadge status={skill.status} />} onPress={skill.status === "not_yet" ? practise : undefined} />
             </Fragment>
           ))}
         </Card>
 
-        <Card style={styles.card}>
+        {isTestMode && <><Card style={styles.card}>
           <Text variant="label" color="secondary">Your mentor</Text>
           <View style={styles.row}>
             <View style={styles.avatar}><Text variant="captionStrong">{project.mentorInitials}</Text></View>
@@ -77,7 +90,7 @@ export default function ProjectDetailScreen() {
 
         <Card style={styles.card}>
           <Text variant="label" color="secondary">What you hand in</Text>
-          {project.deliverables.map((item, index) => <Text key={item} variant="small">✓  {item}</Text>)}
+          {project.deliverables.map((item) => <Text key={item} variant="small">✓  {item}</Text>)}
         </Card>
 
         <Card style={styles.card}>
@@ -89,7 +102,7 @@ export default function ProjectDetailScreen() {
             </View>
           ))}
           <Text variant="caption" color="secondary">Your mentor rates each of 5 items. A score of 3 or more verifies the skill.</Text>
-        </Card>
+        </Card></>}
       </View>
     </Screen>
   );

@@ -3,18 +3,21 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { ModulePlaceholder } from "../../components/ModulePlaceholder";
 import { ProjectCard } from "../../components/home/ProjectCard";
-import { Button, Card, Chip, Hero, Screen, SegmentedControl, Text } from "../../components/ui";
-import { getProjectTabExample, getProjects } from "../../lib/projects";
+import { Button, Card, Chip, EmptyState, Hero, Screen, SegmentedControl, Text } from "../../components/ui";
+import { getProjectTabExample, loadProjectMatches } from "../../lib/projects";
+import { isTestMode } from "../../lib/testMode";
+import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
+
+const loadProjects = () => loadProjectMatches();
 
 /** Module 4's TEST MODE project list, with filters for matches, applications and completed work. */
 export default function ProjectsScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState<"for-you" | "applied" | "done">("for-you");
-  const projects = getProjects();
-
-  if (!projects) return <ModulePlaceholder title="Projects" module="Module 4" owner="Fiona" />;
+  const { data, error, reload, refresh } = useLoad(loadProjects);
+  useRefreshOnFocus(refresh);
+  const projects = data ?? [];
 
   const openProjects = projects.filter((project) => !project.lockedBy);
   const lockedProjects = projects.filter((project) => project.lockedBy);
@@ -31,14 +34,17 @@ export default function ProjectsScreen() {
         </View>
       </Hero>
       <View style={styles.content}>
-        <SegmentedControl
+        {isTestMode && <SegmentedControl
           options={[{ value: "for-you", label: "For you" }, { value: "applied", label: "Applied" }, { value: "done", label: "Done" }]}
           value={filter}
           onChange={setFilter}
           accessibilityLabel="Filter projects"
-        />
-        {filter === "for-you" ? (
+        />}
+        {error ? <EmptyState title="Couldn't load projects" body={error} action={{ label: "Try again", onPress: reload }} />
+          : !data ? <Text color="secondary">Loading projects…</Text>
+            : filter === "for-you" ? (
           <>
+            {projects.length === 0 && <EmptyState title="No open projects yet" />}
             {openProjects.map((project, index) => (
               <ProjectCard key={project.id} project={project} eyebrow={index === 0 ? "Best match" : "Good fit"} onView={() => openProject(project.id)} onPractise={practise} />
             ))}
@@ -46,7 +52,10 @@ export default function ProjectsScreen() {
               <>
                 <Text variant="sectionLabel" color="secondary">Locked</Text>
                 {lockedProjects.map((project) => (
-                  <ProjectCard key={project.id} project={project} eyebrow="Locked" onView={() => openProject(project.id)} onPractise={practise} />
+                  <View key={project.id}>
+                    <ProjectCard project={project} eyebrow="Locked" onView={() => openProject(project.id)} onPractise={practise} />
+                    <Button label="View project" variant="text" onPress={() => openProject(project.id)} />
+                  </View>
                 ))}
               </>
             ) : null}

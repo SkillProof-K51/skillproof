@@ -1,5 +1,9 @@
+import { getMyAccount } from "./auth";
 import type { TodaysChallenge } from "./challenges";
 import { demoHome } from "./demo/home";
+import { pointsToReady } from "./fitEngine";
+import { loadProjectMatches } from "./projects";
+import { getStudentReadiness } from "./readiness";
 import { isTestMode } from "./testMode";
 
 export type MicroProject = {
@@ -33,16 +37,36 @@ export type HomeData = {
   /** Already ranked by the fit engine (Module 2), best first. Home features the first open one. */
   microProjects: MicroProject[];
   /** Counts of the student's skills by status, and the skill most recently Verified (Module 5). */
-  passport: { verified: number; practised: number; latestVerified?: string };
+  passport: { verified: number; practised: number; latestVerified?: string } | null;
 };
 
-/**
- * Returns the Home data, or null when there is nothing to show yet.
- * TODO (Modules 2–4): build it from the signed-in student's readiness (fit engine), today's
- * challenge and matched projects; keep the demo branch behind the TEST MODE flag only.
- */
-export function getHomeData(): HomeData | null {
-  return isTestMode ? demoHome : null;
+export async function getHomeData(): Promise<HomeData | null> {
+  const current = await getStudentReadiness();
+  if (!current) return null;
+
+  if (isTestMode) {
+    return {
+      ...demoHome,
+      student: { ...demoHome.student, role: current.role, pathLabel: `${current.role} path` },
+      readiness: current,
+      microProjects: await loadProjectMatches(),
+    };
+  }
+
+  const account = await getMyAccount();
+  if (!account) return null;
+  return {
+    student: {
+      firstName: account.firstName,
+      initials: account.fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
+      role: current.role,
+      pathLabel: `${current.role} path`,
+    },
+    readiness: current,
+    todaysChallenge: null,
+    microProjects: [],
+    passport: null,
+  };
 }
 
 /**
@@ -63,10 +87,11 @@ export function nextUnlock(data: HomeData): { project: MicroProject; remaining: 
 export function mascotLine(data: HomeData): string {
   const { percent, readyAt, skills } = data.readiness;
   const role = data.student.role;
+  if (skills.length === 0) return "A skills roadmap hasn’t been added for this role yet.";
   if (skills.length > 0 && skills.every((s) => s.status === "verified")) return "Every skill is Verified. You’re fully ready!";
   if (percent >= readyAt) return `You’re past ${readyAt}% — ready for ${role} roles!`;
   if (percent === 0) return "Let’s earn your first skill today.";
-  return `${readyAt - percent}% more and you’re ready for ${role} roles.`;
+  return `${pointsToReady(percent)} percentage points to reach Ready for ${role} roles.`;
 }
 
 /** "1 place left" / "3 places left". */
