@@ -1,12 +1,19 @@
 import { demoHome } from "./demo/home";
 import { demoPassport } from "./demo/passport";
-import { demoProfileProjects } from "./demo/profile";
+import { demoProfileProjects, demoUsedSkills } from "./demo/profile";
 import { isTestMode } from "./testMode";
 import { supabase } from "./supabase";
 import { readiness, isReady } from "./fitEngine";
 import { AIMS } from "./onboarding";
 
 export type StudentAim = "internship" | "first_job" | "freelance";
+
+export type SavedProject = {
+  title: string;
+  company: string;
+  skills: string;
+  fit: number;
+};
 
 export type ProfileData = {
   student: {
@@ -19,15 +26,12 @@ export type ProfileData = {
   targetRole: string;
   readiness: number;
   ready: boolean;
-  skills: {
-    skill: string;
-    status: "verified" | "practised" | "not_yet";
-  }[];
-  projects: typeof demoProfileProjects;
+  skills: string[];
+  projects: SavedProject[];
 };
 
 type StudentProfileRow = {
-  programme_id: string | null;
+  used_skill_ids: string[];
   year: number | null;
   aim: StudentAim | null;
   job_role_id: string | null;
@@ -37,9 +41,7 @@ type StudentProfileRow = {
 
 type RoleSkillRow = {
   skill_id: string;
-  position: number;
   weight: number;
-  skills: { name: string } | null;
 };
 
 type StudentSkillRow = {
@@ -72,10 +74,7 @@ export async function getProfileData(): Promise<ProfileData | null> {
       targetRole: "Web Developer",
       readiness: percent,
       ready: isReady(percent),
-      skills: demoHome.readiness.skills.map((item) => ({
-        skill: item.name,
-        status: item.status,
-      })),
+      skills: demoUsedSkills,
       projects: demoProfileProjects,
     };
   }
@@ -87,46 +86,61 @@ export async function getProfileData(): Promise<ProfileData | null> {
     error: authError,
   } = await client.auth.getUser();
 
-  if (authError) throw authError;
+  if (authError) throw new Error("Couldn’t load your profile. Sign in again and retry.");
   if (!user) return null;
 
   const { data: student, error: studentError } = await client
     .from("student_profiles")
     .select(
-      "programme_id, year, aim, job_role_id, programmes(name), job_roles(name)",
+      "used_skill_ids, year, aim, job_role_id, programmes(name), job_roles(name)",
     )
     .eq("id", user.id)
     .maybeSingle()
     .overrideTypes<StudentProfileRow, { merge: false }>();
 
-  if (studentError) throw studentError;
+  if (studentError) throw new Error("Couldn’t load your profile. Check your connection and try again.");
   if (!student) return null;
 
-  if (!student.job_role_id) {
-    return {
-      student: {
-        name: "",
-        email: user.email ?? "",
-        programme: student.programmes?.name ?? "Not set",
-        year: student.year,
-        aim: student.aim,
-      },
-      targetRole: "Not set",
-      readiness: 0,
-      ready: false,
-      skills: [],
-      projects: [],
-    };
+  const [{ data: profile, error: profileError }, { data: usedSkills, error: usedSkillsError }] =
+    await Promise.all([
+      client.from("profiles").select("full_name").eq("id", user.id).single(),
+      student.used_skill_ids.length
+        ? client.from("skills").select("id, name").in("id", student.used_skill_ids)
+        : { data: [], error: null },
+    ]);
+
+  if (profileError || usedSkillsError) {
+    throw new Error("Couldn’t load your profile details. Check your connection and try again.");
   }
+
+  const namesById = new Map(usedSkills.map(({ id, name }) => [id, name]));
+  const data: ProfileData = {
+    student: {
+      name: profile.full_name,
+      email: user.email ?? "",
+      programme: student.programmes?.name ?? "Not set",
+      year: student.year,
+      aim: student.aim,
+    },
+    targetRole: student.job_roles?.name ?? "Not set",
+    readiness: 0,
+    ready: false,
+    skills: student.used_skill_ids.flatMap((id) => {
+      const name = namesById.get(id);
+      return name ? [name] : [];
+    }),
+    projects: [],
+  };
+
+  if (!student.job_role_id) return data;
 
   const [
     { data: roleSkills, error: roleSkillsError },
     { data: studentSkills, error: studentSkillsError },
-    { data: profile, error: profileError },
   ] = await Promise.all([
     client
       .from("job_role_skills")
-      .select("skill_id, position, weight, skills(name)")
+      .select("skill_id, weight")
       .eq("job_role_id", student.job_role_id)
       .order("position")
       .overrideTypes<RoleSkillRow[], { merge: false }>(),
@@ -137,51 +151,24 @@ export async function getProfileData(): Promise<ProfileData | null> {
       .eq("student_id", user.id)
       .overrideTypes<StudentSkillRow[], { merge: false }>(),
 
-    client.from("profiles").select("full_name").eq("id", user.id).single(),
   ]);
 
-  if (roleSkillsError) throw roleSkillsError;
-  if (studentSkillsError) throw studentSkillsError;
-  if (profileError) throw profileError;
+  if (roleSkillsError || studentSkillsError) {
+    throw new Error("Couldn’t load your readiness. Check your connection and try again.");
+  }
 
   const statusBySkill = new Map(
     studentSkills.map((item) => [item.skill_id, item.status]),
   );
-
-  const skills = roleSkills
-    .filter((item) => item.skills)
-    .map((item) => ({
-      id: item.skill_id,
-      name: item.skills!.name,
-      status: statusBySkill.get(item.skill_id) ?? ("not_yet" as const),
-      weight: item.weight,
-    }));
-
   const percent = readiness(
-    skills.map((item) => ({
-      id: item.id,
-      status: item.status,
+    roleSkills.map(({ skill_id }) => ({
+      id: skill_id,
+      status: statusBySkill.get(skill_id) ?? "not_yet",
     })),
-    Object.fromEntries(skills.map((item) => [item.id, item.weight])),
+    Object.fromEntries(roleSkills.map(({ skill_id, weight }) => [skill_id, weight])),
   );
 
-  return {
-    student: {
-      name: profile.full_name,
-      email: user.email ?? "",
-      programme: student.programmes?.name ?? "Not set",
-      year: student.year,
-      aim: student.aim,
-    },
-    targetRole: student.job_roles?.name ?? "Not set",
-    readiness: percent,
-    ready: isReady(percent),
-    skills: skills.map((item) => ({
-      skill: item.name,
-      status: item.status,
-    })),
-    projects: [],
-  };
+  return { ...data, readiness: percent, ready: isReady(percent) };
 }
 
 /** Updates the authenticated student's career aim. */
@@ -193,7 +180,7 @@ export async function updateStudentAim(aim: StudentAim): Promise<void> {
     error: authError,
   } = await supabase().auth.getUser();
 
-  if (authError) throw authError;
+  if (authError) throw new Error("Couldn’t verify your sign-in. Try again.");
   if (!user)
     throw new Error("You must be logged in to update your career aim.");
 
@@ -203,7 +190,7 @@ export async function updateStudentAim(aim: StudentAim): Promise<void> {
     .eq("id", user.id)
     .select("id");
 
-  if (error) throw error;
+  if (error) throw new Error("Couldn’t save your aim. Check your connection and try again.");
   if (!data?.length) {
     throw new Error("Your student profile could not be updated.");
   }

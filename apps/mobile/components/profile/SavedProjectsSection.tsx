@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-import { Card, Divider, IconBadge, ListRow, Text } from "../ui";
+import { Card, Chip, Divider, EmptyState, IconBadge, ListRow, SectionHeader } from "../ui";
 import type { ProfileData } from "../../lib/profile";
 
 type Props = {
@@ -10,9 +10,12 @@ type Props = {
 export function SavedProjectsSection({ projects }: Props) {
   return (
     <>
-      <Text color="secondary">Saved projects</Text>
+      <SectionHeader title="Saved projects" />
 
       <Card>
+        {projects.length === 0 && (
+          <EmptyState title="Projects you save will show here" />
+        )}
         {projects.map((project, index) => (
           <Fragment key={project.title}>
             {index > 0 && <Divider />}
@@ -21,7 +24,7 @@ export function SavedProjectsSection({ projects }: Props) {
               title={project.title}
               subtitle={`${project.company} · ${project.skills}`}
               leading={<IconBadge icon="briefcase" tone="blue" />}
-              trailing={<Text color="secondary">{project.fit}%</Text>}
+              trailing={<Chip label={`Fit ${project.fit}%`} tone="verified" />}
             />
           </Fragment>
         ))}

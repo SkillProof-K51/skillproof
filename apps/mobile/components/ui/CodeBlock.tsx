@@ -74,8 +74,8 @@ type Props = {
   style?: ViewStyle;
   /** Makes every line tappable — "tap the line with the bug" (onboarding's warm-up). */
   onPressLine?: (index: number) => void;
-  /** Lights lines up after a tap: right = the answer, wrong = not it. Keyed by line index. */
-  marks?: Record<number, "right" | "wrong">;
+  /** Lights lines up after a tap: right = the answer, wrong = not it, picked = chosen, not graded yet. Keyed by line index. */
+  marks?: Record<number, "right" | "wrong" | "picked">;
 };
 
 /**
@@ -113,7 +113,7 @@ export function CodeBlock({ lines, language = "javascript", numbered = true, acc
   );
 }
 
-const MARK = { right: colors.code.lineRight, wrong: colors.code.lineWrong } as const;
+const MARK = { right: colors.code.lineRight, wrong: colors.code.lineWrong, picked: colors.code.linePicked } as const;
 
 const styles = StyleSheet.create({
   block: { backgroundColor: colors.code.bg, borderRadius: radius.tile, padding: space.md },

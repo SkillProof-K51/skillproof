@@ -8,10 +8,13 @@ import {
   GraduationCapIcon,
   HouseIcon,
   KanbanIcon,
+  LightningIcon,
+  ChartLineUpIcon,
   SignOutIcon,
   StackIcon,
   TreeStructureIcon,
   UserCheckIcon,
+  UsersThreeIcon,
   type Icon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -39,11 +42,14 @@ import { Brand } from "./Brand";
 
 const ICONS: Record<IconKey, Icon> = {
   approvals: UserCheckIcon,
+  accounts: UsersThreeIcon,
   skills: StackIcon,
   roles: BriefcaseIcon,
   programmes: GraduationCapIcon,
   gap: GitDiffIcon,
   shortage: ChartBarIcon,
+  practice: ChartLineUpIcon,
+  challenges: LightningIcon,
   home: HouseIcon,
   courses: TreeStructureIcon,
   company: BuildingsIcon,

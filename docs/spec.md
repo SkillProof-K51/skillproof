@@ -13,7 +13,7 @@ The approved proposal is the source of truth: `Workshop II/03 Deliverables/BITU3
 
 ## Skill status (shared core — the one rule everything hangs on)
 `not_yet → practised → verified`, per student per skill.
-- **Module 3** writes `practised` (3 passed challenges at ≥ 70 %).
+- **Module 3** writes `practised` (3 *different* challenges passed at ≥ 70 %; repeats count once — Azim, 1 Dec).
 - **Module 4** writes `verified` (mentor rating ≥ 3/5 on a micro-project).
 - Modules 2 and 5 only read. A micro-project **unlocks** only when every skill it needs is `practised`.
 

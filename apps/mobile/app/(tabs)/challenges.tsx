@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { ChallengeRow, KINDS } from "../../components/challenges/ChallengeRow";
+import { LoadingScreen } from "../../components/challenges/LoadingScreen";
 import { TodayCard } from "../../components/challenges/TodayCard";
 import { ModulePlaceholder } from "../../components/ModulePlaceholder";
 import {
@@ -21,6 +22,7 @@ import {
   Text,
 } from "../../components/ui";
 import { getChallengesData, toPractisedLabel, type ChallengeKind } from "../../lib/challenges";
+import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
 
 const LOGO = 24; // skill logo in the progress rows
 const LOGO_INSET = LOGO + space.md; // logo + the row gap: dividers line up with the text
@@ -40,8 +42,10 @@ const FILTERS: { value: Filter; label: string }[] = [
 export default function ChallengesScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>("all");
-  const data = getChallengesData();
+  const { data, error, reload, refresh } = useLoad(getChallengesData);
+  useRefreshOnFocus(refresh); // back from a result: show the new score and passes
 
+  if (data === undefined) return <LoadingScreen title="Challenges" error={error} onRetry={reload} />;
   if (!data) return <ModulePlaceholder title="Challenges" module="Module 3" owner="Azim" pose="laptop" />;
   const { passesToPractise, today, inProgress, challenges } = data;
   const shown = filter === "all" ? challenges : challenges.filter((c) => c.kind === filter);

@@ -1,10 +1,12 @@
+import { useState } from "react";
+
 import {
   Card,
   Divider,
   IconBadge,
   ListRow,
   SegmentedControl,
-  Text,
+  SectionHeader,
 } from "../ui";
 
 import {
@@ -20,13 +22,14 @@ type Props = {
 };
 
 export function AboutSection({ student, aim, onAimChange }: Props) {
+  const [editingAim, setEditingAim] = useState(false);
   const aimLabel =
     PROFILE_AIM_OPTIONS.find((option) => option.value === aim)?.label ??
     "An internship";
 
   return (
     <>
-      <Text color="secondary">About you</Text>
+      <SectionHeader title="About you" />
 
       <Card>
         <ListRow
@@ -40,15 +43,22 @@ export function AboutSection({ student, aim, onAimChange }: Props) {
         <ListRow
           title="Aiming for"
           subtitle={aimLabel}
-          leading={<IconBadge icon="star" tone="blue" />}
+          leading={<IconBadge icon="rocket" tone="grey" />}
+          onPress={() => setEditingAim((open) => !open)}
+          accessibilityLabel={`Aiming for. ${aimLabel}. ${editingAim ? "Hide" : "Show"} career aim options`}
         />
 
-        <SegmentedControl
-          options={PROFILE_AIM_OPTIONS}
-          value={aim}
-          accessibilityLabel="Career aim"
-          onChange={onAimChange}
-        />
+        {editingAim && (
+          <SegmentedControl
+            options={PROFILE_AIM_OPTIONS}
+            value={aim}
+            accessibilityLabel="Career aim"
+            onChange={(nextAim) => {
+              onAimChange(nextAim);
+              setEditingAim(false);
+            }}
+          />
+        )}
 
         <Divider />
 

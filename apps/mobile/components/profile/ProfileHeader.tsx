@@ -4,6 +4,8 @@ import { StyleSheet, View } from "react-native";
 import { Avatar, Text } from "../ui";
 import type { ProfileData } from "../../lib/profile";
 
+const AVATAR_SIZE = 64;
+
 type Props = {
   student: ProfileData["student"];
 };
@@ -18,11 +20,12 @@ export function ProfileHeader({ student }: Props) {
           .join("")
           .slice(0, 2)
           .toUpperCase()}
-        size={64}
+        size={AVATAR_SIZE}
+        tone="surface"
       />
 
       <View style={styles.info}>
-        <Text variant="title">{student.name}</Text>
+        <Text variant="title" accessibilityRole="header">{student.name}</Text>
 
         <Text color="secondary">
           {student.programme} · Year {student.year ?? "Not set"}

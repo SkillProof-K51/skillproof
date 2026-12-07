@@ -1,5 +1,5 @@
 import { gap, layout, space } from "@skillproof/tokens";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import {
@@ -16,49 +16,20 @@ import { TargetRoleCard } from "../../components/profile/TargetRoleCard";
 import { SkillsSection } from "../../components/profile/SkillsSection";
 import { SavedProjectsSection } from "../../components/profile/SavedProjectsSection";
 import { AboutSection } from "../../components/profile/AboutSection";
+import { useLoad } from "../../lib/useLoad";
 import { logOut } from "../../lib/auth";
 import {
   getProfileData,
   updateStudentAim,
-  type ProfileData,
   type StudentAim,
 } from "../../lib/profile";
 
 export default function ProfileScreen() {
-  const [data, setData] = useState<ProfileData | null>(null);
-  const [aim, setAim] = useState<StudentAim>("internship");
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
+  const { data, error: loadError, reload } = useLoad(getProfileData);
+  const [selectedAim, setSelectedAim] = useState<StudentAim>();
+  const aim = selectedAim ?? data?.student.aim ?? "internship";
+  const savingAim = useRef(false);
   const toast = useToast();
-
-  useEffect(() => {
-    let active = true;
-
-    getProfileData()
-      .then((result) => {
-        if (!active) return;
-
-        setData(result);
-        setAim(result?.student.aim ?? "internship");
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-
-        setLoadError(
-          error instanceof Error
-            ? error.message
-            : "Couldn't load your profile. Try again.",
-        );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const leave = () =>
     logOut().then(
@@ -71,7 +42,7 @@ export default function ProfileScreen() {
         }),
     );
 
-  if (loading) {
+  if (data === undefined && !loadError) {
     return (
       <Screen>
         <View style={styles.content}>
@@ -85,7 +56,11 @@ export default function ProfileScreen() {
     return (
       <Screen>
         <View style={styles.content}>
-          <EmptyState title="Couldn't load your profile" body={loadError} />
+          <EmptyState
+            title="Couldn't load your profile"
+            body={loadError}
+            action={{ label: "Try again", onPress: reload }}
+          />
           <Button label="Log out" variant="secondary" block onPress={leave} />
         </View>
       </Screen>
@@ -95,16 +70,9 @@ export default function ProfileScreen() {
   return (
     <Screen>
       <View style={styles.content}>
-        <Text variant="title" accessibilityRole="header">
-          My Profile
-        </Text>
         {data ? (
           <>
             <ProfileHeader student={data.student} />
-
-            <Text color="secondary">
-              {data.student.programme} · Year {data.student.year ?? "Not set"}
-            </Text>
 
             <TargetRoleCard
               targetRole={data.targetRole}
@@ -120,11 +88,13 @@ export default function ProfileScreen() {
               student={data.student}
               aim={aim}
               onAimChange={(nextAim) => {
-                const previous = aim;
-                setAim(nextAim);
+                if (savingAim.current) return;
+                savingAim.current = true;
+                const previous = selectedAim;
+                setSelectedAim(nextAim);
 
                 updateStudentAim(nextAim).catch((e: unknown) => {
-                  setAim(previous);
+                  setSelectedAim(previous);
 
                   toast({
                     message:
@@ -133,6 +103,8 @@ export default function ProfileScreen() {
                         : "Couldn't save your aim. Try again.",
                     tone: "error",
                   });
+                }).finally(() => {
+                  savingAim.current = false;
                 });
               }}
             />

@@ -9,9 +9,13 @@
     "typecheck": "pnpm -r typecheck",
     "build": "pnpm --filter web build",
     "check": "pnpm lint && pnpm typecheck && pnpm db:check && pnpm build",
-    "db:check": "node scripts/db-check.mjs"
+    "db:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/db-check.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.11"
+    "@electric-sql/pglite": "^0.5.11",
+    "@jitl/quickjs-singlefile-mjs-release-sync": "0.32.0",
+    "@types/sql.js": "1.4.9",
+    "quickjs-emscripten-core": "0.32.0",
+    "sql.js": "1.16.0"
   }
 }

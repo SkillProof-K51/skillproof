@@ -1,11 +1,14 @@
 import { colors, gap, layout, space } from "@skillproof/tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { BestCard } from "../../components/challenges/BestCard";
 import { KINDS } from "../../components/challenges/ChallengeRow";
+import { LoadingScreen } from "../../components/challenges/LoadingScreen";
 import { Button, Card, CodeBlock, EmptyState, Hero, Icon, Screen, Text, TopBar, useToast } from "../../components/ui";
 import { getChallengeDetail, getChallengeResult } from "../../lib/challenges";
+import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
 
 const CIRCLE = 168; // the kind's icon on a white circle: the page's picture
 const KIND_ICON = 80;
@@ -20,18 +23,23 @@ export default function ChallengeScreen() {
   const router = useRouter();
   const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const challenge = id ? getChallengeDetail(id) : null;
+  const load = useCallback(() => getChallengeDetail(id ?? ""), [id]);
+  const { data: challenge, error, reload, refresh } = useLoad(load);
+  useRefreshOnFocus(refresh); // back from a result: the new best score
+
+  if (challenge === undefined) return <LoadingScreen title="Challenge" error={error} onRetry={reload} onBack={() => router.back()} />;
   if (!challenge) return <NoChallenge />;
 
   const kind = KINDS[challenge.kind];
   const openResult = (fresh: boolean) =>
     router.push({ pathname: "/challenges/result", params: fresh ? { id: challenge.id, fresh: "1" } : { id: challenge.id } });
-  // TODO (Module 3, weeks 7–11): open the challenge itself (code editor, SQL runner, answer box).
-  // TEST MODE skips it and shows a graded attempt, as if just finished.
-  const start = () =>
-    getChallengeResult(challenge.id)
-      ? openResult(true)
-      : toast({ message: "Challenge screens arrive with Module 3 (weeks 7–11)", tone: "info" });
+  // Real data: answer it (code editor, SQL, tap-the-line). TEST MODE skips that and shows a graded
+  // attempt, as if just finished.
+  const start = async () => {
+    if (challenge.answer) return router.push({ pathname: "/challenges/attempt", params: { id: challenge.id } });
+    if (await getChallengeResult(challenge.id)) return openResult(true);
+    toast({ message: "This demo challenge has no graded attempt", tone: "info" });
+  };
 
   return (
     <Screen

@@ -1,8 +1,10 @@
 import { space } from "@skillproof/tokens";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import { Card, Chip, SkillLogo, Text } from "../ui";
+import { Card, Chip, SectionHeader, SkillLogo, Text } from "../ui";
 import type { ProfileData } from "../../lib/profile";
+
+const SKILL_LOGO_SIZE = 16;
 
 type Props = {
   skills: ProfileData["skills"];
@@ -11,17 +13,18 @@ type Props = {
 export function SkillsSection({ skills }: Props) {
   return (
     <>
-      <Text color="secondary">Skills you&apos;ve used</Text>
+      <SectionHeader title="Skills you’ve used" />
 
       <Card>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+        <View style={styles.skills}>
           {skills.map((skill) => (
             <Chip
-              key={skill.skill}
-              label={skill.skill}
-              leading={<SkillLogo skill={skill.skill} size={22} />}
+              key={skill}
+              label={skill}
+              leading={<SkillLogo skill={skill} size={SKILL_LOGO_SIZE} />}
             />
           ))}
+          {skills.length === 0 && <Text color="secondary">No skills selected at sign-up.</Text>}
         </View>
 
         <Text color="secondary">
@@ -32,3 +35,7 @@ export function SkillsSection({ skills }: Props) {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  skills: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+});

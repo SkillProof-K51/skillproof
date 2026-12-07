@@ -1,21 +1,18 @@
-export type DemoProfileProject = {
-  title: string;
-  company: string;
-  skills: string;
-  fit: number;
-};
+import type { SavedProject } from "../profile";
 
-export const demoProfileProjects: DemoProfileProject[] = [
+export const demoProfileProjects: SavedProject[] = [
   {
-    title: "Café landing page (sample)",
+    title: "CafÃ© landing page (sample)",
     company: "Contoh Tech",
-    skills: "HTML and CSS · React",
+    skills: "HTML and CSS Â· React",
     fit: 86,
   },
   {
     title: "Clinic booking form (sample)",
     company: "Teratai Digital",
-    skills: "HTML and CSS · JavaScript",
+    skills: "HTML and CSS Â· JavaScript",
     fit: 74,
   },
 ];
+
+export const demoUsedSkills = ["HTML and CSS", "JavaScript", "Git", "React", "TypeScript"];

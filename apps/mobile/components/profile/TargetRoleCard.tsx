@@ -3,6 +3,8 @@ import { StyleSheet, View } from "react-native";
 
 import { Card, ProgressRing, Text } from "../ui";
 
+const RING_SIZE = 72;
+
 type Props = {
   targetRole: string;
   readiness: number;
@@ -13,7 +15,7 @@ export function TargetRoleCard({ targetRole, readiness, ready }: Props) {
   return (
     <Card style={styles.card}>
       <View style={styles.container}>
-        <ProgressRing percent={readiness} size={100} />
+        <ProgressRing percent={readiness} size={RING_SIZE} />
 
         <View style={styles.info}>
           <Text color="secondary">Target role</Text>

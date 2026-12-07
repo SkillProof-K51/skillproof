@@ -24,19 +24,11 @@ export type OnboardingAnswers = {
   used: string[];
 };
 
-// What a student can aim for. Asked, but not saved until Module 2 agrees to keep it on the profile.
+// What a student can aim for. Saved on the profile at sign-up (student_profiles.aim); the ids match its check.
 export const AIMS: Aim[] = [
-  {
-    id: "internship",
-    label: "An internship",
-    description: "For my industrial training",
-  },
+  { id: "internship", label: "An internship", description: "For my industrial training" },
   { id: "first_job", label: "My first job", description: "After I graduate" },
-  {
-    id: "freelance",
-    label: "Freelance projects",
-    description: "Real work while I study",
-  },
+  { id: "freelance", label: "Freelance projects", description: "Real work while I study" },
 ];
 const YEARS = [1, 2, 3, 4];
 
@@ -51,27 +43,15 @@ export type WarmUp = {
 
 /** The options: Module 1's roles with their roadmaps, and the programmes (anyone can read both). */
 export async function getOnboardingOptions(): Promise<OnboardingOptions> {
-  const [roles, programmes] = await Promise.all([
-    getTargetRoles(),
-    getProgrammes(),
-  ]);
+  const [roles, programmes] = await Promise.all([getTargetRoles(), getProgrammes()]);
   return { roles, aims: AIMS, programmes, years: YEARS };
 }
 
 async function getProgrammes(): Promise<OnboardingOptions["programmes"]> {
   if (isTestMode) return demoProgrammes;
-  const { data, error } = await supabase()
-    .from("programmes")
-    .select("id, name")
-    .order("name");
-  if (error)
-    throw new Error(
-      "Couldn’t load the programmes. Check your connection and try again.",
-    );
-  return (data as { id: string; name: string }[]).map((p) => ({
-    id: p.id,
-    label: p.name,
-  }));
+  const { data, error } = await supabase().from("programmes").select("id, name").order("name");
+  if (error) throw new Error("Couldn’t load the programmes. Check your connection and try again.");
+  return (data as { id: string; name: string }[]).map((p) => ({ id: p.id, label: p.name }));
 }
 
 /**
@@ -89,9 +69,7 @@ export function getWarmUp(roleId?: string): WarmUp | null {
  * TODO (Module 3, weeks 7–11): ask the challenge scorer, so the answer never ships in the app.
  */
 export function isBugLine(warmUp: WarmUp, line: number): boolean {
-  return Object.values(demoWarmUps).some(
-    (d) => d.warmUp === warmUp && d.answer === line,
-  );
+  return Object.values(demoWarmUps).some((d) => d.warmUp === warmUp && d.answer === line);
 }
 
 /** Answers carried to sign-up as a route param; anything unreadable starts empty. */
