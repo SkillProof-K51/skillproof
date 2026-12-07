@@ -25,7 +25,7 @@ export type OnboardingAnswers = {
 };
 
 // What a student can aim for. Saved on the profile at sign-up (student_profiles.aim); the ids match its check.
-const AIMS: Aim[] = [
+export const AIMS: Aim[] = [
   { id: "internship", label: "An internship", description: "For my industrial training" },
   { id: "first_job", label: "My first job", description: "After I graduate" },
   { id: "freelance", label: "Freelance projects", description: "Real work while I study" },
