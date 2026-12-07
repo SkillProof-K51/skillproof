@@ -1,8 +1,9 @@
 import { getMyAccount } from "./auth";
-import type { TodaysChallenge } from "./challenges";
+import { getChallengesData, type TodaysChallenge } from "./challenges";
 import { demoHome } from "./demo/home";
 import { pointsToReady } from "./fitEngine";
-import { loadProjectMatches } from "./projects";
+import { getPassportData } from "./passport";
+import { getProjectBoardData, loadProjectMatches } from "./projects";
 import { getStudentReadiness } from "./readiness";
 import { isTestMode } from "./testMode";
 
@@ -54,7 +55,11 @@ export async function getHomeData(): Promise<HomeData | null> {
   }
 
   const account = await getMyAccount();
-  if (!account) return null;
+  if (!account || account.role !== "student") return null;
+  const [passport, challenges, board] = await Promise.all([
+    getPassportData(), getChallengesData(), getProjectBoardData(),
+  ]);
+  const appliedIds = new Set(board.applications.map(({ projectId }) => projectId));
   return {
     student: {
       firstName: account.firstName,
@@ -63,9 +68,13 @@ export async function getHomeData(): Promise<HomeData | null> {
       pathLabel: `${current.role} path`,
     },
     readiness: current,
-    todaysChallenge: null,
-    microProjects: [],
-    passport: null,
+    todaysChallenge: challenges?.today ?? null,
+    microProjects: board.projects.filter(({ id }) => !appliedIds.has(id)),
+    passport: passport ? {
+      verified: passport.skills.filter(({ status }) => status === "verified").length,
+      practised: passport.skills.filter(({ status }) => status === "practised").length,
+      latestVerified: passport.skills.find(({ status }) => status === "verified")?.skill,
+    } : null,
   };
 }
 

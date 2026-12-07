@@ -4,24 +4,26 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { ProjectCard } from "../../components/home/ProjectCard";
-import { Button, Card, Chip, EmptyState, Hero, Screen, SegmentedControl, Text } from "../../components/ui";
-import { getProjectTabExample, loadProjectMatches } from "../../lib/projects";
-import { isTestMode } from "../../lib/testMode";
+import { Button, Card, Chip, Hero, Screen, SegmentedControl, Text } from "../../components/ui";
+import { getProjectBoardData, getProjectTabExample, type ProjectListApplication } from "../../lib/projects";
 import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
 
-const loadProjects = () => loadProjectMatches();
+const applicationStatusLabels: Record<ProjectListApplication["status"], string> = { applied: "Applied", accepted: "Accepted", rejected: "Not accepted", withdrawn: "Withdrawn", completed: "Completed" };
 
-/** Module 4's TEST MODE project list, with filters for matches, applications and completed work. */
+/** Project matches, applications and completed work. */
 export default function ProjectsScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState<"for-you" | "applied" | "done">("for-you");
-  const { data, error, reload, refresh } = useLoad(loadProjects);
+  const { data: board, error, reload, refresh } = useLoad(getProjectBoardData);
   useRefreshOnFocus(refresh);
-  const projects = data ?? [];
 
-  const openProjects = projects.filter((project) => !project.lockedBy);
-  const lockedProjects = projects.filter((project) => project.lockedBy);
+  if (error) return <Screen><Hero><Text variant="title">Projects</Text></Hero><View style={styles.content}><Card><Text variant="heading">Couldn’t load projects</Text><Text variant="small" color="secondary">{error}</Text><Button label="Try again" variant="secondary" onPress={reload} /></Card></View></Screen>;
+  if (!board) return <Screen><Hero><Text variant="title">Projects</Text></Hero><View style={styles.content}><Card><Text variant="small" color="secondary">Loading projects…</Text></Card></View></Screen>;
+
+  const openProjects = board.projects.filter((project) => !project.lockedBy);
+  const lockedProjects = board.projects.filter((project) => project.lockedBy);
   const example = filter === "for-you" ? null : getProjectTabExample(filter);
+  const applications = board.applications.filter((application) => filter === "applied" ? application.status !== "completed" : application.status === "completed");
   const openProject = (id: string) => router.push({ pathname: "/projects/[id]", params: { id } });
   const practise = () => router.navigate("/(tabs)/challenges");
 
@@ -34,19 +36,17 @@ export default function ProjectsScreen() {
         </View>
       </Hero>
       <View style={styles.content}>
-        {isTestMode && <SegmentedControl
+        <SegmentedControl
           options={[{ value: "for-you", label: "For you" }, { value: "applied", label: "Applied" }, { value: "done", label: "Done" }]}
           value={filter}
           onChange={setFilter}
           accessibilityLabel="Filter projects"
-        />}
-        {error ? <EmptyState title="Couldn't load projects" body={error} action={{ label: "Try again", onPress: reload }} />
-          : !data ? <Text color="secondary">Loading projects…</Text>
-            : filter === "for-you" ? (
+        />
+        {filter === "for-you" ? (
           <>
-            {projects.length === 0 && <EmptyState title="No open projects yet" />}
+            {board.projects.length === 0 && <Card><Text color="secondary">No open projects yet.</Text></Card>}
             {openProjects.map((project, index) => (
-              <ProjectCard key={project.id} project={project} eyebrow={index === 0 ? "Best match" : "Good fit"} onView={() => openProject(project.id)} onPractise={practise} />
+              <ProjectCard key={project.id} project={project} eyebrow={project.fitPercent === undefined ? "Open project" : index === 0 ? "Best match" : "Good fit"} onView={() => openProject(project.id)} onPractise={practise} />
             ))}
             {lockedProjects.length ? (
               <>
@@ -77,7 +77,24 @@ export default function ProjectsScreen() {
               onPress={() => router.push({ pathname: filter === "applied" ? "/projects/status/[id]" : "/projects/rating/[id]", params: { id: example.projectId } })}
             />
           </Card>
-        ) : null}
+        ) : applications.length ? applications.map((application) => (
+          <Card key={application.id} style={styles.applicationCard}>
+            <View style={styles.row}>
+              <View style={styles.grow}>
+                <Text variant="sectionLabel" color={application.status === "completed" ? "verified" : "practised"}>{applicationStatusLabels[application.status]}</Text>
+                <Text variant="heading">{application.title}</Text>
+                <Text variant="caption" color="secondary">{application.summary}</Text>
+              </View>
+              <Chip label={applicationStatusLabels[application.status]} tone={application.status === "completed" ? "verified" : "practised"} />
+            </View>
+            <Button
+              label={application.status === "completed" ? "View rating" : "View application"}
+              variant="secondary"
+              block
+              onPress={() => router.push({ pathname: application.status === "completed" ? "/projects/rating/[id]" : "/projects/status/[id]", params: { id: application.id } })}
+            />
+          </Card>
+        )) : <Card><Text variant="small" color="secondary">{filter === "applied" ? "Your applications will appear here." : "Completed projects will appear here."}</Text></Card>}
       </View>
     </Screen>
   );

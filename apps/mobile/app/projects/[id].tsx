@@ -3,10 +3,9 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Fragment, useCallback } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { Button, Card, Chip, Divider, EmptyState, Hero, Icon, ListRow, Screen, SkillLogo, StatusBadge, Text, TopBar } from "../../components/ui";
 import { SavedMatchButton } from "../../components/profile/SavedMatchButton";
-import { loadProjectMatches } from "../../lib/projects";
-import { isTestMode } from "../../lib/testMode";
+import { Button, Card, Chip, Divider, EmptyState, Hero, Icon, ListRow, Screen, SkillLogo, StatusBadge, Text, TopBar } from "../../components/ui";
+import { getProject } from "../../lib/projects";
 import { useLoad } from "../../lib/useLoad";
 
 const DIVIDER_INSET = space.xl;
@@ -17,12 +16,12 @@ const BRIEFCASE_SIZE = 28;
 export default function ProjectDetailScreen() {
   const router = useRouter();
   const { id, returnTo } = useLocalSearchParams<{ id: string; returnTo?: string }>();
-  const load = useCallback(async () => id ? (await loadProjectMatches([id]))[0] ?? null : null, [id]);
-  const { data: project, error, reload } = useLoad(load);
+  const loadProject = useCallback(() => id ? getProject(id) : Promise.resolve(null), [id]);
+  const { data: project, error, reload } = useLoad(loadProject);
   const back = () => router.dismissTo(returnTo === "home" ? "/" : "/(tabs)/projects");
 
-  if (error) return <Screen aboveTabBar={false}><Hero><TopBar title="Micro-project" onBack={back} /></Hero><View style={styles.content}><EmptyState title="Couldn't load this project" body={error} action={{ label: "Try again", onPress: reload }} /></View></Screen>;
-  if (project === undefined) return <Screen aboveTabBar={false}><Hero><TopBar title="Micro-project" onBack={back} /></Hero><View style={styles.content}><Text color="secondary">Loading project…</Text></View></Screen>;
+  if (error) return <Screen aboveTabBar={false}><Hero><TopBar title="Project" onBack={back} /></Hero><View style={styles.content}><Card><EmptyState title="Couldn’t load this project" body={error} action={{ label: "Try again", onPress: reload }} /></Card></View></Screen>;
+  if (project === undefined) return <Screen aboveTabBar={false}><Hero><TopBar title="Project" onBack={back} /></Hero><View style={styles.content}><Card><Text variant="small" color="secondary">Loading project…</Text></Card></View></Screen>;
   if (!project) return <MissingProject onBack={back} />;
 
   const locked = !!project.lockedBy;
@@ -35,10 +34,8 @@ export default function ProjectDetailScreen() {
       tint={colors.status.practised.bg}
       footer={<View style={styles.footer}>
         <SavedMatchButton key={project.id} projectId={project.id} />
-        {isTestMode && <>
-          {locked ? <Text variant="small" color="secondary" align="center">Practise {project.requiredSkills.filter((skill) => skill.status === "not_yet").map((skill) => skill.name).join(", ")} to unlock Apply.</Text> : null}
-          <Button label={locked ? "Practise required skills" : "Apply with my passport"} disabled={locked} block onPress={locked ? practise : apply} />
-        </>}
+        {locked ? <Text variant="small" color="secondary" align="center">Practise {project.requiredSkills.filter((skill) => skill.status === "not_yet").map((skill) => skill.name).join(", ")} to unlock Apply.</Text> : null}
+        <Button label={locked ? "Practise required skills" : "Apply with my passport"} disabled={locked} block onPress={locked ? practise : apply} />
       </View>}
     >
       <Hero>
@@ -49,10 +46,10 @@ export default function ProjectDetailScreen() {
           <View style={styles.projectIcon}><Icon name="briefcase" size={BRIEFCASE_SIZE} color={colors.accent.brand} /></View>
           <Text variant="heading">{project.title}</Text>
           <Text variant="body" color="secondary">{project.summary}</Text>
-          {isTestMode ? <View style={styles.meta}>
-            {project.placesLeft !== undefined && <Chip label={`${project.placesLeft} places left`} tone="practised" />}
-            <Chip label={project.duration} tone="neutral" icon="clock" />
-          </View> : project.description ? <Text variant="small">{project.description}</Text> : null}
+          <View style={styles.meta}>
+            {project.placesLeft !== undefined ? <Chip label={`${project.placesLeft} places left`} tone="practised" /> : null}
+            {project.duration ? <Chip label={project.duration} tone="neutral" icon="clock" /> : null}
+          </View>
         </Card>
 
         <Card style={styles.card}>
@@ -68,16 +65,16 @@ export default function ProjectDetailScreen() {
         </Card>
 
         <Card style={styles.card}>
-          <Text variant="label" color="secondary">Required skills</Text>
+          <Text variant="label" color="secondary">Skills it verifies</Text>
           {project.requiredSkills.map((skill, index) => (
             <Fragment key={skill.id}>
               {index ? <Divider inset={DIVIDER_INSET} /> : null}
-              <ListRow title={skill.name} leading={<SkillLogo skill={skill.name} />} trailing={<StatusBadge status={skill.status} />} onPress={skill.status === "not_yet" ? practise : undefined} />
+              <ListRow title={skill.name} subtitle={skill.status === "verified" ? "Already verified · more evidence" : skill.status === "practised" ? "Practised when you pass" : "Practise this skill to unlock Apply"} leading={<SkillLogo skill={skill.name} />} trailing={<StatusBadge status={skill.status} />} onPress={skill.status === "not_yet" ? practise : undefined} />
             </Fragment>
           ))}
         </Card>
 
-        {isTestMode && <><Card style={styles.card}>
+        {project.mentor ? <Card style={styles.card}>
           <Text variant="label" color="secondary">Your mentor</Text>
           <View style={styles.row}>
             <View style={styles.avatar}><Text variant="captionStrong">{project.mentorInitials}</Text></View>
@@ -86,7 +83,7 @@ export default function ProjectDetailScreen() {
               <Text variant="caption" color="secondary">{project.mentorRole} · {project.partner}</Text>
             </View>
           </View>
-        </Card>
+        </Card> : null}
 
         <Card style={styles.card}>
           <Text variant="label" color="secondary">What you hand in</Text>
@@ -102,7 +99,7 @@ export default function ProjectDetailScreen() {
             </View>
           ))}
           <Text variant="caption" color="secondary">Your mentor rates each of 5 items. A score of 3 or more verifies the skill.</Text>
-        </Card></>}
+        </Card>
       </View>
     </Screen>
   );

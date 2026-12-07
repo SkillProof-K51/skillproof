@@ -28,6 +28,7 @@ export async function removeMentor(id: string, name: string): Promise<ActionResu
   await requireAccount(["company"]);
   if (isTestMode) return { ok: true, message: `Test mode: nothing was saved. (${name} would be removed.)` };
   const { data, error } = await (await createClient()).from("mentors").delete().eq("id", id).select("id");
+  if (error?.code === "23001") return { ok: false, message: "Close or hand over their projects first." };
   if (error) return { ok: false, message: "Couldn’t remove that mentor. Try again." };
   if (!data.length) return { ok: false, message: `${name} isn't one of your mentors any more.` };
   revalidatePath("/company");

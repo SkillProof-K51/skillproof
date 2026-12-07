@@ -133,7 +133,7 @@ The portal (`apps/web`) has its own look (**look A**, Azim 28 Oct: Kumo-style �
 | What | Where |
 |---|---|
 | Colours | Through shadcn's names only: `bg-primary`, `text-muted-foreground`, `border-border`, `bg-muted`… (`globals.css` maps them to the portal tokens). Status colours from the tokens: `bg-feedback-warning-bg`, `text-status-verified-fg`… |
-| Components | `@/components/ui/*` (button, card, table, tabs, dialog, field, input, select, badge, sidebar, sonner…). Badge has `warning` (pending) and `success` (approved). |
+| Components | `@/components/ui/*` (button, card, table, tabs, dialog, field, input, select, checkbox, badge, sidebar, sonner…). Badge has `warning` (pending) and `success` (approved). |
 | A page's parts | `PageHeader` (title, one line, actions), `ModulePlaceholder`, in `@/components/portal`; your area's parts in `@/components/<area>/` |
 | Data | `apps/web/src/lib/<area>.ts` (`import "server-only"`; TEST MODE first, then Supabase) and server actions in `lib/<area>-actions.ts` (`"use server"`). Never fetch in a page. |
 | Who's signed in | `await requireAccount(["admin"])` at the top of every page and action (`lib/account.ts`): it sends anyone else where they belong. RLS checks again in the database. |
