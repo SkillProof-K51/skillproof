@@ -12,7 +12,7 @@ import { isTestMode } from "./testMode";
 export type AccountStatus = "pending" | "active" | "rejected";
 
 export type CompanyAccount = { id: string; name: string; contactName: string; email: string; ssmNo: string; status: AccountStatus; mentors: number; createdAt: string };
-export type MentorAccount = { id: string; fullName: string; email: string; jobTitle: string; company: string; createdAt: string };
+export type MentorAccount = { id: string; fullName: string; email: string; jobTitle: string; company: string; status: AccountStatus; createdAt: string };
 export type CoordinatorAccount = { id: string; fullName: string; email: string; faculty: string; status: AccountStatus; createdAt: string };
 export type StudentAccount = { id: string; fullName: string; email: string; targetRole: string; programme: string; createdAt: string };
 export type AdminAccount = { id: string; fullName: string; email: string; createdAt: string };
@@ -75,7 +75,7 @@ export async function getAccounts(): Promise<Accounts> {
       });
     } else if (r.role === "mentor") {
       const m = one(r.mentors);
-      accounts.mentors.push({ ...base, jobTitle: m?.job_title ?? "", company: one(m?.companies ?? null)?.name ?? "" });
+      accounts.mentors.push({ ...base, jobTitle: m?.job_title ?? "", company: one(m?.companies ?? null)?.name ?? "", status: r.status });
     } else if (r.role === "coordinator") {
       accounts.coordinators.push({ ...base, faculty: one(r.coordinators)?.faculty ?? "", status: r.status });
     } else if (r.role === "student") {

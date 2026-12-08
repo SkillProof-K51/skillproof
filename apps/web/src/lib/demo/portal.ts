@@ -34,6 +34,16 @@ export const demoPending: PendingAccount[] = [
     faculty: "Faculty of ICT",
     createdAt: hoursAgo(5),
   },
+  {
+    id: "00000000-0000-4000-8000-000000000007",
+    kind: "mentor",
+    name: "Arjun Menon",
+    contactName: "Arjun Menon",
+    email: "arjun@example.com",
+    company: "Contoh Tech Sdn Bhd",
+    jobTitle: "Backend developer",
+    createdAt: hoursAgo(2),
+  },
 ];
 
 
@@ -55,8 +65,9 @@ export const demoPendingCompany: Company = {
 };
 
 export const demoMentors: Mentor[] = [
-  { id: "00000000-0000-4000-8000-000000000005", fullName: "Kamal Ariff", email: "kamal@example.com", jobTitle: "Senior developer", joinedAt: "2026-10-27T09:00:00Z" },
-  { id: "00000000-0000-4000-8000-0000000000b2", fullName: "Siti Aminah", email: "siti@example.com", jobTitle: "QA lead", joinedAt: "2026-10-26T03:00:00Z" },
+  { id: "00000000-0000-4000-8000-000000000005", fullName: "Kamal Ariff", email: "kamal@example.com", jobTitle: "Senior developer", status: "active", joinedAt: "2026-10-27T09:00:00Z" },
+  { id: "00000000-0000-4000-8000-0000000000b2", fullName: "Siti Aminah", email: "siti@example.com", jobTitle: "QA lead", status: "active", joinedAt: "2026-10-26T03:00:00Z" },
+  { id: "00000000-0000-4000-8000-000000000007", fullName: "Arjun Menon", email: "arjun@example.com", jobTitle: "Backend developer", status: "pending", joinedAt: "2026-10-28T06:00:00Z" },
 ];
 
 /** TEST MODE micro-projects for the Company and Mentor portal pages. */
