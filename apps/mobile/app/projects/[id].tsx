@@ -1,10 +1,11 @@
 import { colors, gap, layout, space } from "@skillproof/tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Fragment } from "react";
+import { Fragment, useCallback } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Button, Card, Chip, Divider, EmptyState, Hero, Icon, ListRow, Screen, SkillLogo, StatusBadge, Text, TopBar } from "../../components/ui";
 import { getProject } from "../../lib/projects";
+import { useLoad } from "../../lib/useLoad";
 
 const DIVIDER_INSET = space.xl;
 const PROJECT_ICON_SIZE = space.xl * 3;
@@ -13,9 +14,12 @@ const PROJECT_ICON_SIZE = space.xl * 3;
 export default function ProjectDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const project = id ? getProject(id) : null;
+  const loadProject = useCallback(() => id ? getProject(id) : Promise.resolve(null), [id]);
+  const { data: project, error, reload } = useLoad(loadProject);
   const back = () => router.dismissTo("/(tabs)/projects");
 
+  if (error) return <Screen aboveTabBar={false}><Hero><TopBar title="Project" onBack={back} /></Hero><View style={styles.content}><Card><EmptyState title="Couldn’t load this project" body={error} action={{ label: "Try again", onPress: reload }} /></Card></View></Screen>;
+  if (project === undefined) return <Screen aboveTabBar={false}><Hero><TopBar title="Project" onBack={back} /></Hero><View style={styles.content}><Card><Text variant="small" color="secondary">Loading project…</Text></Card></View></Screen>;
   if (!project) return <MissingProject onBack={back} />;
 
   const locked = !!project.lockedBy;
@@ -32,7 +36,7 @@ export default function ProjectDetailScreen() {
       </View>}
     >
       <Hero>
-        <TopBar title="Micro-project" subtitle={`${project.partner} · ${project.duration}`} onBack={back} />
+        <TopBar title="Micro-project" subtitle={[project.partner, project.duration].filter(Boolean).join(" · ") || undefined} onBack={back} />
       </Hero>
       <View style={styles.content}>
         <Card style={styles.projectCard}>
@@ -40,19 +44,19 @@ export default function ProjectDetailScreen() {
           <Text variant="heading">{project.title}</Text>
           <Text variant="body" color="secondary">{project.summary}</Text>
           <View style={styles.meta}>
-            <Chip label={`${project.placesLeft ?? 2} places left`} tone="practised" />
-            <Chip label={project.duration} tone="neutral" icon="clock" />
+            {project.placesLeft !== undefined ? <Chip label={`${project.placesLeft} places left`} tone="practised" /> : null}
+            {project.duration ? <Chip label={project.duration} tone="neutral" icon="clock" /> : null}
           </View>
         </Card>
 
-        <Card style={styles.card}>
+        {project.fitPercent !== undefined ? <Card style={styles.card}>
           <View style={styles.row}>
             <Text variant="subheading" style={styles.flex}>Why it fits you</Text>
             <Chip label={`Fit ${project.fitPercent}%`} tone="verified" />
           </View>
           <Text variant="small" color="secondary">It checks the skills you&apos;re strongest in on your roadmap, and it&apos;s short enough for a semester.</Text>
           <Text variant="caption" color="secondary">Fit comes from your skills and your target role.</Text>
-        </Card>
+        </Card> : null}
 
         <Card style={styles.card}>
           <Text variant="label" color="secondary">Skills it verifies</Text>
@@ -64,7 +68,7 @@ export default function ProjectDetailScreen() {
           ))}
         </Card>
 
-        <Card style={styles.card}>
+        {project.mentor ? <Card style={styles.card}>
           <Text variant="label" color="secondary">Your mentor</Text>
           <View style={styles.row}>
             <View style={styles.avatar}><Text variant="captionStrong">{project.mentorInitials}</Text></View>
@@ -73,7 +77,7 @@ export default function ProjectDetailScreen() {
               <Text variant="caption" color="secondary">{project.mentorRole} · {project.partner}</Text>
             </View>
           </View>
-        </Card>
+        </Card> : null}
 
         <Card style={styles.card}>
           <Text variant="label" color="secondary">What you hand in</Text>
