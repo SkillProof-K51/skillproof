@@ -330,13 +330,18 @@ const firstCode = (await company(CO)).join_code;
 await expect("a mentor can't join a company that isn't approved yet", () => signUp(NOBODY, "early@example.com", { role: "mentor", join_code: firstCode }), "refused:22023");
 await expect("a student can't approve the company", () => q(HARIZ, `update public.profiles set status = 'active' where id = $1`, [CO]), "affected:0");
 await expect("the admin approves the company", () => q(ADMIN, `update public.profiles set status = 'active' where id = $1`, [CO]), "affected:1");
-await expect("a mentor joins with the code typed lower-case without the dash → active, linked", async () => {
+await expect("a mentor joins with the code typed lower-case without the dash → pending, linked", async () => {
   await signUp(MENTOR, "kamal@example.com", { full_name: "Kamal Ariff", role: "mentor", join_code: firstCode.replace("-", "").toLowerCase(), job_title: "Senior developer" });
   const r = await db.query(`select p.role, p.status, m.company_id, m.job_title from public.profiles p join public.mentors m using (id) where p.id = $1`, [MENTOR]);
   const m = r.rows[0];
-  if (m?.role !== "mentor" || m.status !== "active" || m.company_id !== (await company(CO)).id || m.job_title !== "Senior developer") throw new Error(JSON.stringify(m));
+  if (m?.role !== "mentor" || m.status !== "pending" || m.company_id !== (await company(CO)).id || m.job_title !== "Senior developer") throw new Error(JSON.stringify(m));
   return r;
 }, "ok");
+await expect("a waiting mentor can't create a project", () =>
+  q(MENTOR, `insert into public.micro_projects (owner_id, title, summary, status) values ($1, 'Too early', 'Not approved yet', 'draft')`, [MENTOR]), "refused:42501");
+await expect("a waiting mentor can't approve themself", () => q(MENTOR, `update public.profiles set status = 'active' where id = $1`, [MENTOR]), "refused:42501");
+await expect("the company can't approve its own mentor", () => q(CO, `update public.profiles set status = 'active' where id = $1`, [MENTOR]), "affected:0");
+await expect("the admin approves the mentor", () => q(ADMIN, `update public.profiles set status = 'active' where id = $1`, [MENTOR]), "affected:1");
 await expect("a wrong join code fails the sign-up", () => signUp(NOBODY, "guess@example.com", { role: "mentor", join_code: "ABCD-EFGH" }), "refused:22023");
 await expect("a coordinator signs up → pending, with their faculty", async () => {
   await signUp(COORD, "coordinator@example.com", { full_name: "Hafiz Rahim", role: "coordinator", faculty: "Faculty of ICT" });
@@ -349,6 +354,7 @@ await signUp(CO2, "hello@kilangkod.example", { full_name: "Wei Ling", role: "com
 await expect("a coordinator is no admin: can't approve a company", () => q(COORD, `update public.profiles set status = 'active' where id = $1`, [CO2]), "affected:0");
 await q(ADMIN, `update public.profiles set status = 'active' where id = $1`, [CO2]);
 await signUp(MENTOR2, "devi@example.com", { full_name: "Devi Nair", role: "mentor", join_code: (await company(CO2)).join_code });
+await q(ADMIN, `update public.profiles set status = 'active' where id = $1`, [MENTOR2]);
 
 console.log("\nModule 4 (micro-projects and applications):");
 const PROJECT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

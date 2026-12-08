@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { StatusBadge } from "@/components/portal/StatusBadge";
 import type { Mentor } from "@/lib/company";
 import { removeMentor } from "@/lib/company-actions";
 
@@ -39,6 +40,7 @@ export function MentorsTable({ mentors }: { mentors: (Mentor & { joined: string 
           <TableRow>
             <TableHead>Mentor</TableHead>
             <TableHead>Job title</TableHead>
+            <TableHead>Status</TableHead>
             <TableHead>Joined</TableHead>
             <TableHead />
           </TableRow>
@@ -51,6 +53,9 @@ export function MentorsTable({ mentors }: { mentors: (Mentor & { joined: string 
                 <div className="text-muted-foreground">{m.email}</div>
               </TableCell>
               <TableCell>{m.jobTitle || "—"}</TableCell>
+              <TableCell>
+                <StatusBadge status={m.status} />
+              </TableCell>
               <TableCell className="text-muted-foreground">{m.joined} ago</TableCell>
               <TableCell className="text-right">
                 <Dialog>
@@ -71,7 +76,7 @@ export function MentorsTable({ mentors }: { mentors: (Mentor & { joined: string 
           ))}
           {mentors.length ? null : (
             <TableRow>
-              <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+              <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
                 No mentors yet. Share your join code with them.
               </TableCell>
             </TableRow>

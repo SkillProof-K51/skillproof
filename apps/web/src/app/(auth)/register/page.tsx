@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Create an account · SkillProof Port
 
 const KINDS = [
   { href: "/register/company", icon: BuildingsIcon, title: "A company", body: "Post micro-projects and check students' skills. An admin approves you first." },
-  { href: "/register/mentor", icon: ChalkboardTeacherIcon, title: "A mentor", body: "Rate students' work for your company. You need your company's join code." },
+  { href: "/register/mentor", icon: ChalkboardTeacherIcon, title: "A mentor", body: "Rate students' work for your company. You need your company's join code, then an admin approves you." },
   { href: "/register/coordinator", icon: GraduationCapIcon, title: "A university coordinator", body: "Map courses to skills and read the reports. An admin approves you first." },
 ] as const;
 

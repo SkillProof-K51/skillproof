@@ -35,7 +35,7 @@ export default async function AccountsPage() {
       <AccountsTabs accounts={accounts} />
       <p className="flex items-start gap-2 text-sm text-muted-foreground">
         <InfoIcon className="mt-0.5 size-4 shrink-0" />
-        To approve or reject a company or coordinator, use Approvals. A mentor belongs to the company whose join code they used.
+        To approve or reject a company, mentor or coordinator, use Approvals. A mentor belongs to the company whose join code they used.
       </p>
     </div>
   );
