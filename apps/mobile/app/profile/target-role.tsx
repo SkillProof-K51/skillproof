@@ -30,7 +30,9 @@ export default function TargetRoleScreen() {
   const canSave = !!selectedRole && selectedRole.id !== data?.currentRoleId && !saving;
 
   function close() {
-    if (!savePending.current) router.dismissTo("/profile");
+    if (savePending.current) return;
+    if (router.canGoBack()) router.back();
+    else router.replace("/profile");
   }
 
   async function save() {
@@ -53,7 +55,7 @@ export default function TargetRoleScreen() {
       message: isTestMode ? "Test mode: target role saved on this device." : "Your target role was saved.",
       tone: "success",
     });
-    router.dismissTo("/profile");
+    close();
   }
 
   return (

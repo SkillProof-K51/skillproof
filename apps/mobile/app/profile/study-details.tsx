@@ -29,6 +29,12 @@ export default function StudyDetailsScreen() {
   const year = draftYear ?? String(data?.student?.year ?? "");
   const ready = Boolean(programme && data?.programmes.some(({ id }) => id === programme) && yearOptions.some(({ value }) => value === year));
 
+  function close() {
+    if (pending.current) return;
+    if (router.canGoBack()) router.back();
+    else router.replace("/profile");
+  }
+
   async function save() {
     if (!programme || !ready || pending.current) return;
     pending.current = true;
@@ -44,15 +50,13 @@ export default function StudyDetailsScreen() {
       setSaving(false);
     }
     toast({ message: isTestMode ? "Test mode: study details saved on this device." : "Study details saved.", tone: "success" });
-    router.dismissTo("/profile");
+    close();
   }
 
   return (
     <Screen aboveTabBar={false} footer={data?.student ? <Button label={saving ? "Saving…" : "Save"} block disabled={!ready || saving} onPress={() => void save()} /> : undefined}>
       <Hero>
-        <TopBar title="Study details" onBack={() => {
-          if (!pending.current) router.dismissTo("/profile");
-        }} />
+        <TopBar title="Study details" onBack={close} />
       </Hero>
       <View style={styles.content}>
         {error ? <EmptyState title="Couldn't load your study details" body={error} action={{ label: "Try again", onPress: reload }} />

@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { Fragment } from "react";
 
 import { Card, Chip, Divider, EmptyState, IconBadge, ListRow, SectionHeader, Text } from "../ui";
@@ -6,6 +7,7 @@ import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
 import { SavedMatchButton } from "./SavedMatchButton";
 
 export function SavedProjectsSection() {
+  const router = useRouter();
   const { data, error, reload, refresh } = useLoad(loadSavedMatches);
   useRefreshOnFocus(refresh);
   return (
@@ -26,6 +28,7 @@ export function SavedProjectsSection() {
                 subtitle={[project.partner, project.skillsLabel].filter(Boolean).join(" · ")}
                 leading={<IconBadge icon="briefcase" tone="blue" />}
                 trailing={<Chip label={`Fit ${project.fitPercent}%`} tone="verified" />}
+                onPress={() => router.push({ pathname: "/projects/[id]", params: { id, returnTo: "profile" } })}
               />
             ) : (
               <>

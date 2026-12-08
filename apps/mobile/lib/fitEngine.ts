@@ -6,6 +6,16 @@ export type SkillProgress = {
   status: SkillStatus;
 };
 
+const SKILL_CREDIT_PERCENT: Record<SkillStatus, number> = {
+  verified: 100,
+  practised: 50,
+  not_yet: 0,
+};
+
+export function skillCreditPercent(status: SkillStatus): number {
+  return SKILL_CREDIT_PERCENT[status];
+}
+
 /**
  * Calculates weighted Readiness (0–100).
  * Weights come from job_role_skills.weight.
@@ -26,11 +36,7 @@ export function readiness(
 
     totalWeight += weight;
 
-    if (skill.status === "verified") {
-      earnedWeight += weight;
-    } else if (skill.status === "practised") {
-      earnedWeight += weight * 0.5;
-    }
+    earnedWeight += weight * (skillCreditPercent(skill.status) / 100);
   }
 
   if (totalWeight === 0) return 0;

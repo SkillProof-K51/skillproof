@@ -3,6 +3,8 @@
 Update this when you finish a step. Newest at the top of each list.
 
 ## Done
+- 2026-12-08 — **M2 PR #41 review fixes** (Insyirah): available saved projects open the project detail. Target role and Study details return to their previous screen, with Profile as the fallback for direct links. Project Fit in PR A uses required skills and skill statuses.
+- 2026-12-08 — **M2 Why Fit Figma follow-up** (Insyirah): the sheet shows a bar for each required skill using the scoring engine's status credit.
 - 2026-12-08 — **M2 PR A, Career Aim save parity** (Insyirah): TEST MODE keeps the chosen aim across reloads. Profiles with no saved aim show Not set until the student selects one.
 - 2026-12-08 — **M2 project Fit breakdown** (Insyirah): tapping Project fit on a micro-project opens a sheet with the calculated percentage and how each required skill contributes.
 - 2026-12-08 ? **M2 ? M4 project integration** (Insyirah): Projects, Micro-project, Home and Saved projects use the shared Fit calculation with Fiona?s live project loader. The M4 application journey remains available, and open project details support Save/Unsave.

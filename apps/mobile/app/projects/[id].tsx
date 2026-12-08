@@ -21,7 +21,10 @@ export default function ProjectDetailScreen() {
   const { id, returnTo } = useLocalSearchParams<{ id: string; returnTo?: string }>();
   const loadProject = useCallback(() => id ? getProject(id) : Promise.resolve(null), [id]);
   const { data: project, error, reload } = useLoad(loadProject);
-  const back = () => router.dismissTo(returnTo === "home" ? "/" : "/(tabs)/projects");
+  const back = () => {
+    if (returnTo === "profile") router.dismissTo("/profile");
+    else router.dismissTo(returnTo === "home" ? "/" : "/(tabs)/projects");
+  };
 
   if (error) return <Screen aboveTabBar={false}><Hero><TopBar title="Project" onBack={back} /></Hero><View style={styles.content}><Card><EmptyState title="Couldn’t load this project" body={error} action={{ label: "Try again", onPress: reload }} /></Card></View></Screen>;
   if (project === undefined) return <Screen aboveTabBar={false}><Hero><TopBar title="Project" onBack={back} /></Hero><View style={styles.content}><Card><Text variant="small" color="secondary">Loading project…</Text></Card></View></Screen>;

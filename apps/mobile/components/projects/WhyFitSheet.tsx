@@ -2,6 +2,7 @@ import { space } from "@skillproof/tokens";
 import { Fragment } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { skillCreditPercent } from "../../lib/fitEngine";
 import type { Project } from "../../lib/projects";
 import { BottomSheet, Button, Card, Divider, ListRow, SkillLogo, StatusBadge, Text } from "../ui";
 import { ProgressBar } from "../ui/ProgressBar";
@@ -31,12 +32,15 @@ export function WhyFitSheet({ project, visible, onClose }: Props) {
             {project.requiredSkills.map((skill, index) => (
               <Fragment key={skill.id}>
                 {index > 0 && <Divider />}
-                <ListRow
-                  title={skill.name}
-                  subtitle={CONTRIBUTION[skill.status]}
-                  leading={<SkillLogo skill={skill.name} />}
-                  trailing={<StatusBadge status={skill.status} />}
-                />
+                <View style={styles.skill}>
+                  <ListRow
+                    title={skill.name}
+                    subtitle={CONTRIBUTION[skill.status]}
+                    leading={<SkillLogo skill={skill.name} />}
+                    trailing={<StatusBadge status={skill.status} />}
+                  />
+                  <ProgressBar percent={skillCreditPercent(skill.status)} />
+                </View>
               </Fragment>
             ))}
           </View>
@@ -55,6 +59,7 @@ export function WhyFitSheet({ project, visible, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
-  skills: { marginTop: space.xxs },
+  skills: { gap: space.xs, marginTop: space.xxs },
+  skill: { paddingBottom: space.xs },
   explanation: { gap: space.xs },
 });

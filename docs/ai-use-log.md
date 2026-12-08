@@ -55,3 +55,5 @@ Form F of our proposal promises this log. One line per session: who, tool, what 
 | 2026-12-08 | Insyirah | Codex | Integrated Fit and Save/Unsave with Fiona?s live Projects branch. | Verified the merged module boundaries, application availability and owner-only saved-match rules. |
 | 2026-12-08 | Insyirah | Codex | Wired the Micro-project Fit card to the Figma Why Fit sheet. | Checked that the sheet displays the existing Fit score and required skill statuses. |
 | 2026-12-08 | Insyirah | Codex | Closed the PR A Career Aim persistence gap and prepared the Module 2 draft for review. | Checked the TEST MODE storage path, the unset-aim UI and the Module 4 branch dependency. |
+| 2026-12-08 | Insyirah | Codex | Compared the M2 frames in Figma and added per-skill credit bars to Why Fit. | Reused the scoring engine for all bar values. |
+| 2026-12-08 | Insyirah | Codex | Addressed the PR #41 navigation review and merged current main into the local M2 branch. | Checked that both parent versions of the documentation logs were preserved. |
