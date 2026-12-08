@@ -30,7 +30,7 @@ export default function ProfileScreen() {
   const { data, error: loadError, reload, refresh } = useLoad(getProfileData);
   useRefreshOnFocus(refresh);
   const [selectedAim, setSelectedAim] = useState<StudentAim>();
-  const aim = selectedAim ?? data?.student.aim ?? "internship";
+  const aim = selectedAim ?? data?.student.aim ?? null;
   const savingAim = useRef(false);
   const toast = useToast();
 

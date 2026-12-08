@@ -1,9 +1,10 @@
 import { colors, gap, layout, space } from "@skillproof/tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Fragment, useCallback } from "react";
+import { Fragment, useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { SavedMatchButton } from "../../components/profile/SavedMatchButton";
+import { WhyFitSheet } from "../../components/projects/WhyFitSheet";
 import { Button, Card, Chip, Divider, EmptyState, Hero, Icon, ListRow, Screen, SkillLogo, StatusBadge, Text, TopBar } from "../../components/ui";
 import { getProject } from "../../lib/projects";
 import { useLoad } from "../../lib/useLoad";
@@ -11,10 +12,12 @@ import { useLoad } from "../../lib/useLoad";
 const DIVIDER_INSET = space.xl;
 const PROJECT_ICON_SIZE = space.xl * 3;
 const BRIEFCASE_SIZE = 28;
+const CHEVRON_SIZE = 20;
 
 /** M4 project detail: fit, skills, mentor, deliverables and rubric, with Apply pinned below. */
 export default function ProjectDetailScreen() {
   const router = useRouter();
+  const [showFit, setShowFit] = useState(false);
   const { id, returnTo } = useLocalSearchParams<{ id: string; returnTo?: string }>();
   const loadProject = useCallback(() => id ? getProject(id) : Promise.resolve(null), [id]);
   const { data: project, error, reload } = useLoad(loadProject);
@@ -52,17 +55,18 @@ export default function ProjectDetailScreen() {
           </View>
         </Card>
 
-        <Card style={styles.card}>
+        <Card
+          style={styles.card}
+          onPress={() => setShowFit(true)}
+          accessibilityLabel={`Project fit ${project.fitPercent}%. See why it fits.`}
+        >
           <View style={styles.row}>
             <Text variant="subheading" style={styles.flex}>Project fit</Text>
             <Chip label={`Fit ${project.fitPercent}%`} tone="verified" />
+            <Icon name="chevron-right" size={CHEVRON_SIZE} color={colors.icon.default} />
           </View>
-          <Text variant="small" color="secondary">
-            {project.requiredSkills.length
-              ? "Each required skill counts equally. Verified counts in full, Practised counts half, and Not yet counts zero."
-              : "This project hasn’t listed any required skills yet."}
-          </Text>
         </Card>
+        <WhyFitSheet project={project} visible={showFit} onClose={() => setShowFit(false)} />
 
         <Card style={styles.card}>
           <Text variant="label" color="secondary">Skills it verifies</Text>

@@ -53,3 +53,5 @@ Form F of our proposal promises this log. One line per session: who, tool, what 
 | 2026-12-08 | Insyirah | Codex | Simplified the Readiness screen to match the supplied reference and removed the weekly charts from this route. | Verified the gauge, ordered skill list, scoring explanation and Challenges link in Expo web TEST MODE. |
 | 2026-12-08 | Insyirah | Codex | Implemented project Fit, saved matches, and programme/year editing for Module 2 PR A. | Added checks for weighted Fit, owner-only bookmarks, duplicate saves, draft projects, and valid study years. |
 | 2026-12-08 | Insyirah | Codex | Integrated Fit and Save/Unsave with Fiona?s live Projects branch. | Verified the merged module boundaries, application availability and owner-only saved-match rules. |
+| 2026-12-08 | Insyirah | Codex | Wired the Micro-project Fit card to the Figma Why Fit sheet. | Checked that the sheet displays the existing Fit score and required skill statuses. |
+| 2026-12-08 | Insyirah | Codex | Closed the PR A Career Aim persistence gap and prepared the Module 2 draft for review. | Checked the TEST MODE storage path, the unset-aim UI and the Module 4 branch dependency. |

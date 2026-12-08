@@ -3,6 +3,8 @@
 Update this when you finish a step. Newest at the top of each list.
 
 ## Done
+- 2026-12-08 — **M2 PR A, Career Aim save parity** (Insyirah): TEST MODE keeps the chosen aim across reloads. Profiles with no saved aim show Not set until the student selects one.
+- 2026-12-08 — **M2 project Fit breakdown** (Insyirah): tapping Project fit on a micro-project opens a sheet with the calculated percentage and how each required skill contributes.
 - 2026-12-08 ? **M2 ? M4 project integration** (Insyirah): Projects, Micro-project, Home and Saved projects use the shared Fit calculation with Fiona?s live project loader. The M4 application journey remains available, and open project details support Save/Unsave.
 - 2026-12-08 — **M2 PR A, Fit, Saved projects and study details** (Insyirah): the shared fit engine calculates project Fit from required skills and student statuses. Projects reads open briefs, and its detail page supports Save/Unsave. Profile displays saved matches and edits programme and year together. The new saved-matches migration has owner-only RLS.
 - 2026-12-08 — **M2 PR A, Readiness & gap** (Insyirah): Home, the Readiness screen and Profile share the current fit-engine result from catalogue weights and the student's own skill statuses. The Profile ring opens Readiness, while the role label and chevron open the role picker. Readiness shows its current gauge, skills ordered by weight, status badges and a scoring explanation.

@@ -13,6 +13,7 @@ export type StudentAim = "internship" | "first_job" | "freelance";
 export type ProfileSkill = { id: string; name: string };
 
 const DEMO_SKILLS_KEY = "skillproof:demo:profile-used-skills";
+const DEMO_AIM_KEY = "skillproof:demo:profile-aim";
 
 type StudyDetails = { programmeId: string | null; year: number | null };
 const DEMO_STUDY_KEY = "skillproof:demo:profile-study";
@@ -47,8 +48,9 @@ type StudentProfileRow = {
 /** Profile data. Demo data is only available in TEST MODE. */
 export async function getProfileData(): Promise<ProfileData | null> {
   if (isTestMode) {
-    const [current, programmes, storedStudy] = await Promise.all([
+    const [current, programmes, storedStudy, storedAim] = await Promise.all([
       getStudentReadiness(), getProgrammes(), AsyncStorage.getItem(DEMO_STUDY_KEY),
+      AsyncStorage.getItem(DEMO_AIM_KEY),
     ]);
     const study: StudyDetails = storedStudy ? JSON.parse(storedStudy) : DEMO_STUDY;
     return {
@@ -58,7 +60,7 @@ export async function getProfileData(): Promise<ProfileData | null> {
         programmeId: study.programmeId,
         programme: programmes.find(({ id }) => id === study.programmeId)?.label ?? "Not set",
         year: study.year,
-        aim: "internship",
+        aim: PROFILE_AIM_OPTIONS.find(({ value }) => value === storedAim)?.value ?? "internship",
       },
       targetRole: current?.role ?? "Not set",
       hasTargetRole: !!current,
@@ -226,7 +228,10 @@ export async function updateUsedSkills(skillIds: string[]): Promise<void> {
 
 /** Updates the authenticated student's career aim. */
 export async function updateStudentAim(aim: StudentAim): Promise<void> {
-  if (isTestMode) return;
+  if (isTestMode) {
+    await AsyncStorage.setItem(DEMO_AIM_KEY, aim);
+    return;
+  }
 
   const {
     data: { user },
