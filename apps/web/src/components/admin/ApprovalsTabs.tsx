@@ -11,15 +11,20 @@ import { DecisionButtons } from "./DecisionButtons";
 
 export type PendingRow = PendingAccount & { waited: string };
 
-/** Companies and coordinators waiting, each in its own tab. */
+/** Companies, mentors and coordinators waiting, each in its own tab (the first with someone in it opens). */
 export function ApprovalsTabs({ rows }: { rows: PendingRow[] }) {
   const companies = rows.filter((r) => r.kind === "company");
+  const mentors = rows.filter((r) => r.kind === "mentor");
   const coordinators = rows.filter((r) => r.kind === "coordinator");
+  const first = companies.length ? "companies" : mentors.length ? "mentors" : coordinators.length ? "coordinators" : "companies";
   return (
-    <Tabs defaultValue={companies.length || !coordinators.length ? "companies" : "coordinators"}>
+    <Tabs defaultValue={first}>
       <TabsList>
         <TabsTrigger value="companies">
           Companies <span className="text-muted-foreground">{companies.length}</span>
+        </TabsTrigger>
+        <TabsTrigger value="mentors">
+          Mentors <span className="text-muted-foreground">{mentors.length}</span>
         </TabsTrigger>
         <TabsTrigger value="coordinators">
           Coordinators <span className="text-muted-foreground">{coordinators.length}</span>
@@ -69,6 +74,38 @@ export function ApprovalsTabs({ rows }: { rows: PendingRow[] }) {
                 </TableRow>
               ))}
               {companies.length ? null : <EmptyRow columns={5} text="No companies are waiting." />}
+            </TableBody>
+          </Table>
+        </Card>
+      </TabsContent>
+      <TabsContent value="mentors">
+        <Card className="py-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Mentor</TableHead>
+                <TableHead>Company</TableHead>
+                <TableHead>Job title</TableHead>
+                <TableHead>Waiting</TableHead>
+                <TableHead className="text-right">Decision</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {mentors.map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell>
+                    <div className="font-medium">{r.name}</div>
+                    <div className="text-muted-foreground">{r.email}</div>
+                  </TableCell>
+                  <TableCell>{r.company || "—"}</TableCell>
+                  <TableCell>{r.jobTitle || "—"}</TableCell>
+                  <TableCell className="text-muted-foreground">{r.waited}</TableCell>
+                  <TableCell>
+                    <DecisionButtons id={r.id} name={r.name} />
+                  </TableCell>
+                </TableRow>
+              ))}
+              {mentors.length ? null : <EmptyRow columns={5} text="No mentors are waiting." />}
             </TableBody>
           </Table>
         </Card>

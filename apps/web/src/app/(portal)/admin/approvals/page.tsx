@@ -9,7 +9,7 @@ import { waitedFor } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Approvals · SkillProof Portal" };
 
-/** The admin's queue: companies and coordinators wait here until approved (look A). */
+/** The admin's queue: companies, mentors and coordinators wait here until approved (look A). */
 export default async function ApprovalsPage() {
   await requireAccount(["admin"]);
   const rows = (await getPendingAccounts()).map((r) => ({ ...r, waited: waitedFor(r.createdAt) }));
@@ -17,12 +17,12 @@ export default async function ApprovalsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Approvals"
-        description="Companies and coordinators wait here until you approve them. Mentors don't: they join with their company's code once the company is approved."
+        description="Companies, mentors and coordinators wait here until you approve them. A mentor signs up with an approved company's join code, then waits for you."
       />
       <ApprovalsTabs rows={rows} />
       <p className="flex items-start gap-2 text-sm text-muted-foreground">
         <InfoIcon className="mt-0.5 size-4 shrink-0" />
-        Approving lets the company sign in and see its mentor join code. Rejecting keeps the account closed.
+        Approving a company lets it sign in and see its mentor join code. Approving a mentor lets them post projects and rate students&rsquo; work. Rejecting keeps the account closed.
       </p>
     </div>
   );

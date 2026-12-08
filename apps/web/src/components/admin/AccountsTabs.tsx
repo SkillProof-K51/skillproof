@@ -2,11 +2,11 @@
 
 import type { ReactNode } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Accounts, AccountStatus } from "@/lib/accounts";
+import { StatusBadge } from "@/components/portal/StatusBadge";
+import type { Accounts } from "@/lib/accounts";
 
 /** The dates are formatted on the server (`joined`), so client and server always agree. */
 export type AccountsView = { [K in keyof Accounts]: (Accounts[K][number] & { joined: string })[] };
@@ -40,9 +40,9 @@ export function AccountsTabs({ accounts }: { accounts: AccountsView }) {
 
       <TabsContent value="mentors">
         <AccountTable
-          head={["Mentor", "Job title", "Company", "Joined"]}
+          head={["Mentor", "Job title", "Company", "Status", "Joined"]}
           empty="No mentors yet. They join with an approved company's code."
-          rows={mentors.map((r) => [<Who key="who" name={r.fullName} sub={r.email} />, r.jobTitle || "—", r.company || "—", r.joined])}
+          rows={mentors.map((r) => [<Who key="who" name={r.fullName} sub={r.email} />, r.jobTitle || "—", r.company || "—", <StatusBadge key="status" status={r.status} />, r.joined])}
         />
       </TabsContent>
 
@@ -96,12 +96,6 @@ function Who({ name, sub }: { name: string; sub: string }) {
 }
 
 /** approved = can sign in · waiting = on Approvals · rejected = closed. */
-function StatusBadge({ status }: { status: AccountStatus }) {
-  if (status === "active") return <Badge variant="success">Approved</Badge>;
-  if (status === "pending") return <Badge variant="warning">Waiting</Badge>;
-  return <Badge variant="destructive">Rejected</Badge>;
-}
-
 function AccountTable({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
   return (
     <Card className="py-0">

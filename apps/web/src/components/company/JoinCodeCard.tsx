@@ -42,7 +42,7 @@ export function JoinCodeCard({ code: initial }: { code: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Mentor join code</CardTitle>
-        <CardDescription>Your mentors sign up on the portal with this code, and are linked to you at once.</CardDescription>
+        <CardDescription>Your mentors sign up on the portal with this code, then an admin approves them.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-2">
         <span className="rounded-md border bg-muted px-3 py-1.5 font-mono text-lg tracking-wider">{code}</span>
