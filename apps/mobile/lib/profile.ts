@@ -1,36 +1,42 @@
-import { demoHome } from "./demo/home";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+import { getTargetRoles } from "./auth";
+import { demoRoles } from "./demo/auth";
 import { demoPassport } from "./demo/passport";
-import { demoProfileProjects, demoUsedSkills } from "./demo/profile";
+import { demoProfileSkills, demoUsedSkillIds } from "./demo/profile";
 import { isTestMode } from "./testMode";
 import { supabase } from "./supabase";
-import { readiness, isReady } from "./fitEngine";
-import { AIMS } from "./onboarding";
+import { DEMO_ROLE_KEY, getDemoRoleId, getReadinessForRole, getStudentReadiness } from "./readiness";
+import { AIMS, getProgrammes, YEARS } from "./onboarding";
 
 export type StudentAim = "internship" | "first_job" | "freelance";
+export type ProfileSkill = { id: string; name: string };
 
-export type SavedProject = {
-  title: string;
-  company: string;
-  skills: string;
-  fit: number;
-};
+const DEMO_SKILLS_KEY = "skillproof:demo:profile-used-skills";
+const DEMO_AIM_KEY = "skillproof:demo:profile-aim";
+
+type StudyDetails = { programmeId: string | null; year: number | null };
+const DEMO_STUDY_KEY = "skillproof:demo:profile-study";
+const DEMO_STUDY: StudyDetails = { programmeId: "software", year: 2 };
 
 export type ProfileData = {
   student: {
     name: string;
     email: string;
+    programmeId: string | null;
     programme: string;
     year: number | null;
     aim: StudentAim | null;
   };
   targetRole: string;
+  hasTargetRole: boolean;
   readiness: number;
   ready: boolean;
-  skills: string[];
-  projects: SavedProject[];
+  skills: ProfileSkill[];
 };
 
 type StudentProfileRow = {
+  programme_id: string | null;
   used_skill_ids: string[];
   year: number | null;
   aim: StudentAim | null;
@@ -39,43 +45,31 @@ type StudentProfileRow = {
   job_roles: { name: string } | null;
 };
 
-type RoleSkillRow = {
-  skill_id: string;
-  weight: number;
-};
-
-type StudentSkillRow = {
-  skill_id: string;
-  status: "verified" | "practised" | "not_yet";
-};
-
 /** Profile data. Demo data is only available in TEST MODE. */
 export async function getProfileData(): Promise<ProfileData | null> {
   if (isTestMode) {
-    const skills = demoHome.readiness.skills.map((item) => ({
-      id: item.name,
-      status: item.status,
-    }));
-
-    const weights = Object.fromEntries(
-      demoHome.readiness.skills.map((item) => [item.name, item.weight]),
-    );
-
-    const percent = readiness(skills, weights);
-
+    const [current, programmes, storedStudy, storedAim] = await Promise.all([
+      getStudentReadiness(), getProgrammes(), AsyncStorage.getItem(DEMO_STUDY_KEY),
+      AsyncStorage.getItem(DEMO_AIM_KEY),
+    ]);
+    const study: StudyDetails = storedStudy ? JSON.parse(storedStudy) : DEMO_STUDY;
     return {
       student: {
         name: demoPassport.student.name,
         email: "aina@example.com",
-        programme: "Software Development",
-        year: 2,
-        aim: "internship",
+        programmeId: study.programmeId,
+        programme: programmes.find(({ id }) => id === study.programmeId)?.label ?? "Not set",
+        year: study.year,
+        aim: PROFILE_AIM_OPTIONS.find(({ value }) => value === storedAim)?.value ?? "internship",
       },
-      targetRole: "Web Developer",
-      readiness: percent,
-      ready: isReady(percent),
-      skills: demoUsedSkills,
-      projects: demoProfileProjects,
+      targetRole: current?.role ?? "Not set",
+      hasTargetRole: !!current,
+      readiness: current?.percent ?? 0,
+      ready: current?.ready ?? false,
+      skills: selectedSkills(
+        JSON.parse(await AsyncStorage.getItem(DEMO_SKILLS_KEY) ?? "null") ?? demoUsedSkillIds,
+        demoProfileSkills,
+      ),
     };
   }
 
@@ -92,7 +86,7 @@ export async function getProfileData(): Promise<ProfileData | null> {
   const { data: student, error: studentError } = await client
     .from("student_profiles")
     .select(
-      "used_skill_ids, year, aim, job_role_id, programmes(name), job_roles(name)",
+      "programme_id, used_skill_ids, year, aim, job_role_id, programmes(name), job_roles(name)",
     )
     .eq("id", user.id)
     .maybeSingle()
@@ -113,67 +107,131 @@ export async function getProfileData(): Promise<ProfileData | null> {
     throw new Error("Couldn’t load your profile details. Check your connection and try again.");
   }
 
-  const namesById = new Map(usedSkills.map(({ id, name }) => [id, name]));
   const data: ProfileData = {
     student: {
       name: profile.full_name,
       email: user.email ?? "",
+      programmeId: student.programme_id,
       programme: student.programmes?.name ?? "Not set",
       year: student.year,
       aim: student.aim,
     },
     targetRole: student.job_roles?.name ?? "Not set",
+    hasTargetRole: !!student.job_roles,
     readiness: 0,
     ready: false,
-    skills: student.used_skill_ids.flatMap((id) => {
-      const name = namesById.get(id);
-      return name ? [name] : [];
-    }),
-    projects: [],
+    skills: selectedSkills(student.used_skill_ids, usedSkills),
   };
 
-  if (!student.job_role_id) return data;
+  if (!student.job_role_id || !student.job_roles) return data;
+  const current = await getReadinessForRole(user.id, student.job_role_id, student.job_roles.name);
+  return { ...data, readiness: current.percent, ready: current.ready };
+}
 
-  const [
-    { data: roleSkills, error: roleSkillsError },
-    { data: studentSkills, error: studentSkillsError },
-  ] = await Promise.all([
-    client
-      .from("job_role_skills")
-      .select("skill_id, weight")
-      .eq("job_role_id", student.job_role_id)
-      .order("position")
-      .overrideTypes<RoleSkillRow[], { merge: false }>(),
+export async function updateStudyDetails(programmeId: string, year: number): Promise<void> {
+  if (!programmeId || !YEARS.includes(year)) throw new Error("Choose a programme and a study year.");
+  if (isTestMode) {
+    if (!(await getProgrammes()).some(({ id }) => id === programmeId)) throw new Error("Choose an available programme.");
+    await AsyncStorage.setItem(DEMO_STUDY_KEY, JSON.stringify({ programmeId, year }));
+    return;
+  }
+  const client = supabase();
+  const { data: { user }, error: authError } = await client.auth.getUser();
+  if (authError || !user) throw new Error("Sign in again to save your study details.");
+  const { data, error } = await client.from("student_profiles")
+    .update({ programme_id: programmeId, year }).eq("id", user.id).select("id");
+  if (error?.code === "23503") throw new Error("That programme is no longer available. Reopen the form and try again.");
+  if (error || !data?.length) throw new Error("Couldn't save your study details. Check your connection and try again.");
+}
 
-    client
-      .from("student_skills")
-      .select("skill_id, status")
-      .eq("student_id", user.id)
-      .overrideTypes<StudentSkillRow[], { merge: false }>(),
+function selectedSkills(ids: readonly string[], catalogue: ProfileSkill[]): ProfileSkill[] {
+  const byId = new Map(catalogue.map((skill) => [skill.id, skill]));
+  return [...new Set(ids)].flatMap((id) => {
+    const skill = byId.get(id);
+    return skill ? [skill] : [];
+  });
+}
 
-  ]);
+export async function getProfileSkillOptions(): Promise<ProfileSkill[]> {
+  if (isTestMode) return demoProfileSkills;
 
-  if (roleSkillsError || studentSkillsError) {
-    throw new Error("Couldn’t load your readiness. Check your connection and try again.");
+  const { data, error } = await supabase().from("skills").select("id, name").order("name");
+  if (error) throw new Error("Couldn't load the skills. Check your connection and try again.");
+  return data;
+}
+
+async function getCurrentTargetRoleId(): Promise<string | null> {
+  if (isTestMode) return getDemoRoleId();
+
+  const client = supabase();
+  const { data: { user }, error: authError } = await client.auth.getUser();
+  if (authError || !user) throw new Error("Sign in again to view your target role.");
+
+  const { data, error } = await client
+    .from("student_profiles")
+    .select("job_role_id")
+    .eq("id", user.id)
+    .single();
+  if (error) throw new Error("Couldn't load your target role. Try again.");
+  return data.job_role_id;
+}
+
+export async function getTargetRoleSettings() {
+  const [roles, currentRoleId] = await Promise.all([getTargetRoles(), getCurrentTargetRoleId()]);
+  return { roles, currentRoleId };
+}
+
+export async function updateTargetRole(roleId: string): Promise<void> {
+  if (isTestMode) {
+    if (!demoRoles.some(({ id }) => id === roleId)) throw new Error("Choose an available role.");
+    await AsyncStorage.setItem(DEMO_ROLE_KEY, roleId);
+    return;
   }
 
-  const statusBySkill = new Map(
-    studentSkills.map((item) => [item.skill_id, item.status]),
-  );
-  const percent = readiness(
-    roleSkills.map(({ skill_id }) => ({
-      id: skill_id,
-      status: statusBySkill.get(skill_id) ?? "not_yet",
-    })),
-    Object.fromEntries(roleSkills.map(({ skill_id, weight }) => [skill_id, weight])),
-  );
+  const client = supabase();
+  const { data: { user }, error: authError } = await client.auth.getUser();
+  if (authError || !user) throw new Error("Sign in again to save your target role.");
 
-  return { ...data, readiness: percent, ready: isReady(percent) };
+  const { data, error } = await client
+    .from("student_profiles")
+    .update({ job_role_id: roleId })
+    .eq("id", user.id)
+    .select("id");
+  if (error?.code === "23503") throw new Error("That role is no longer available. Go back and try again.");
+  if (error || !data?.length) {
+    throw new Error("Couldn't save your target role. Check your connection and try again.");
+  }
+}
+
+export async function updateUsedSkills(skillIds: string[]): Promise<void> {
+  if (isTestMode) {
+    await AsyncStorage.setItem(DEMO_SKILLS_KEY, JSON.stringify(skillIds));
+    return;
+  }
+
+  const client = supabase();
+  const { data: { user }, error: authError } = await client.auth.getUser();
+  if (authError || !user) throw new Error("Sign in again to save your skills.");
+
+  const { data, error } = await client
+    .from("student_profiles")
+    .update({ used_skill_ids: skillIds })
+    .eq("id", user.id)
+    .select("id");
+  if (error?.code === "23514") {
+    throw new Error("A selected skill is no longer available. Close the sheet and try again.");
+  }
+  if (error || !data?.length) {
+    throw new Error("Couldn't save your skills. Check your connection and try again.");
+  }
 }
 
 /** Updates the authenticated student's career aim. */
 export async function updateStudentAim(aim: StudentAim): Promise<void> {
-  if (isTestMode) return;
+  if (isTestMode) {
+    await AsyncStorage.setItem(DEMO_AIM_KEY, aim);
+    return;
+  }
 
   const {
     data: { user },

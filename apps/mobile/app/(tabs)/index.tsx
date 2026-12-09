@@ -35,11 +35,9 @@ export default function HomeScreen() {
   const { data, error, reload, refresh } = useLoad(getHomeData);
   useRefreshOnFocus(refresh);
 
-  if (error) return <HomeEmpty homeError={error} onRetry={reload} />;
-  if (data === undefined) return <HomeEmpty loading />;
-  if (!data) return <HomeEmpty />;
+  if (!data || error) return <HomeEmpty loading={data === undefined && !error} loadError={error} retry={reload} />;
   const { student, readiness, todaysChallenge, microProjects, passport } = data;
-  // Show live project cards without implying a Fit score until Module 2 supplies project matching.
+  // The list arrives ranked by the fit engine; Home only picks what goes in the slider.
   const slider = [
     ...microProjects.filter((p) => !p.lockedBy).slice(0, SLIDER_OPEN),
     ...microProjects.filter((p) => p.lockedBy).slice(0, SLIDER_LOCKED),
@@ -98,8 +96,8 @@ export default function HomeScreen() {
               renderItem={(project, i) => (
                 <ProjectCard
                   project={project}
-                  eyebrow={project.fitPercent === undefined ? "Open project" : i === 0 ? "Best match" : "Good fit"}
-                  onView={openProjects}
+                  eyebrow={i === 0 ? "Best match" : "Good fit"}
+                  onView={() => router.push({ pathname: "/projects/[id]", params: { id: project.id, returnTo: "home" } })}
                   onPractise={openChallenges}
                   style={styles.fill}
                 />
@@ -109,18 +107,19 @@ export default function HomeScreen() {
         ) : null}
 
         {/* Passport snapshot (Module 5) */}
-        <SectionHeader title="Your passport" />
-        <PassportCard passport={passport} onPress={() => router.push("/passport")} />
+        {passport && (
+          <>
+            <SectionHeader title="Your passport" />
+            <PassportCard passport={passport} onPress={() => router.push("/passport")} />
+          </>
+        )}
       </View>
     </Screen>
   );
 }
 
-/**
- * Outside TEST MODE until Modules 2–4 fill Home: who is signed in, read back from the database —
- * proof that sign-up made their profile — and what will appear here.
- */
-function HomeEmpty({ homeError, loading, onRetry }: { homeError?: string; loading?: boolean; onRetry?: () => void }) {
+function HomeEmpty({ loading, loadError, retry }: { loading: boolean; loadError?: string; retry: () => void }) {
+  const router = useRouter();
   const { data: account, error, reload } = useLoad(getMyAccount);
   return (
     <Screen>
@@ -129,22 +128,23 @@ function HomeEmpty({ homeError, loading, onRetry }: { homeError?: string; loadin
       </Hero>
       <View style={styles.content}>
         <Card>
-          {homeError || error ? (
+          {loading ? (
+            <Text color="secondary">Loading your readiness…</Text>
+          ) : loadError || error ? (
             <>
               <Text variant="heading">Couldn’t load your profile</Text>
               <Text variant="small" color="secondary" style={styles.emptyBody}>
-                {homeError ?? error}
+                {loadError ?? error}
               </Text>
-              <Button label="Try again" variant="secondary" onPress={onRetry ?? reload} style={styles.emptyAction} />
+              <Button label="Try again" variant="secondary" onPress={loadError ? retry : reload} style={styles.emptyAction} />
             </>
-          ) : loading ? (
-            <Text variant="small" color="secondary">Loading your skills and projects…</Text>
           ) : (
             <>
-              <Text variant="heading">{account?.jobRole ? `Working towards ${account.jobRole}` : "You’re in"}</Text>
+              <Text variant="heading">Choose your target role</Text>
               <Text variant="small" color="secondary" style={styles.emptyBody}>
-                Choose a target role and build your skill record to see your real readiness, challenges and projects here.
+                Your readiness shows how close you are to the skills your target role needs.
               </Text>
+              <Button label="Choose target role" onPress={() => router.push("/profile/target-role")} style={styles.emptyAction} />
             </>
           )}
         </Card>

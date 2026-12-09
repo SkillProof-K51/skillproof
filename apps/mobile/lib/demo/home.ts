@@ -21,9 +21,9 @@ export const demoHome: HomeData = {
   },
   todaysChallenge: demoToday,
   microProjects: [
-    { id: "cafe", title: "Café landing page (sample)", skillsLabel: "Skills: HTML and CSS · React", fitPercent: 86, placesLeft: 2 },
-    { id: "clinic", title: "Clinic booking form (sample)", skillsLabel: "Skills: HTML and CSS · JavaScript", fitPercent: 74, placesLeft: 3 },
-    { id: "portfolio", title: "Portfolio site (sample)", skillsLabel: "Skills: HTML and CSS · JavaScript", fitPercent: 70, placesLeft: 2 },
+    { id: "cafe", title: "Café landing page (sample)", skillsLabel: "Skills: HTML and CSS · React", placesLeft: 2 },
+    { id: "clinic", title: "Clinic booking form (sample)", skillsLabel: "Skills: HTML and CSS · JavaScript", placesLeft: 3 },
+    { id: "portfolio", title: "Portfolio site (sample)", skillsLabel: "Skills: HTML and CSS · JavaScript", placesLeft: 2 },
     { id: "bookstore", title: "Bookstore REST API (sample)", skillsLabel: "Skills: Node.js · JavaScript", lockedBy: "Node.js" },
     { id: "sales", title: "Sales dashboard (sample)", skillsLabel: "Skills: SQL · Data visualisation", lockedBy: "SQL" },
   ],

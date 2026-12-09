@@ -1,4 +1,5 @@
 import { gap, layout, space } from "@skillproof/tokens";
+import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -16,7 +17,7 @@ import { TargetRoleCard } from "../../components/profile/TargetRoleCard";
 import { SkillsSection } from "../../components/profile/SkillsSection";
 import { SavedProjectsSection } from "../../components/profile/SavedProjectsSection";
 import { AboutSection } from "../../components/profile/AboutSection";
-import { useLoad } from "../../lib/useLoad";
+import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
 import { logOut } from "../../lib/auth";
 import {
   getProfileData,
@@ -25,9 +26,11 @@ import {
 } from "../../lib/profile";
 
 export default function ProfileScreen() {
-  const { data, error: loadError, reload } = useLoad(getProfileData);
+  const router = useRouter();
+  const { data, error: loadError, reload, refresh } = useLoad(getProfileData);
+  useRefreshOnFocus(refresh);
   const [selectedAim, setSelectedAim] = useState<StudentAim>();
-  const aim = selectedAim ?? data?.student.aim ?? "internship";
+  const aim = selectedAim ?? data?.student.aim ?? null;
   const savingAim = useRef(false);
   const toast = useToast();
 
@@ -78,15 +81,18 @@ export default function ProfileScreen() {
               targetRole={data.targetRole}
               readiness={data.readiness}
               ready={data.ready}
+              onEditRole={() => router.push("/profile/target-role")}
+              onOpenReadiness={data.hasTargetRole ? () => router.push("/progress") : undefined}
             />
 
-            <SkillsSection skills={data.skills} />
+            <SkillsSection skills={data.skills} onSaved={refresh} />
 
-            <SavedProjectsSection projects={data.projects} />
+            <SavedProjectsSection />
 
             <AboutSection
               student={data.student}
               aim={aim}
+              onEditProgramme={() => router.push("/profile/study-details")}
               onAimChange={(nextAim) => {
                 if (savingAim.current) return;
                 savingAim.current = true;
