@@ -73,8 +73,8 @@ const ROWS = [
   },
 ];
 const PROGRAMMES = [
-  { value: "software", label: "Software Development" },
-  { value: "security", label: "Computer Security" },
+  { value: "bits", label: "Software Development" },
+  { value: "bitc", label: "Computer Networking" },
 ];
 
 /** The portal's kit, live (like the app's /kit): every component in the look, to copy from. */
@@ -131,7 +131,7 @@ export function KitShowcase() {
           </Field>
           <Field>
             <FieldLabel>Programme</FieldLabel>
-            <Select items={PROGRAMMES} defaultValue="software">
+            <Select items={PROGRAMMES} defaultValue="bits">
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
