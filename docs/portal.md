@@ -28,7 +28,8 @@ The portal (`apps/web`) is where companies, mentors, university coordinators and
 | `/mentor`, `/coordinator` | mentor, coordinator | home | shared core |
 | `/admin/skills` | admin | the skill catalogue: add, rename / describe, delete. A skill that students hold, a micro-project needs, a challenge is written for, or a passport points at is refused by the database, and one still on a roadmap is kept by the portal, each in words | Module 1 · Iskandar |
 | `/admin/roles`, `/admin/roles/[id]` | admin | roles: add, rename / describe, delete (kept while a student aims at it); a role's roadmap: add / remove skills, reorder, set weights. It saves only when the weights add up to 100 | Module 1 · Iskandar |
-| `/coordinator/course-maps`, `/reports/curriculum-gap` | admin, coordinator | **placeholders** (M1 PR B) | Module 1 · Iskandar |
+| `/coordinator/course-maps` | admin, coordinator | faculty courses and which catalogue skills each course teaches: add / edit (code updates cascade) / delete a course, and tick or untick mapped skills | Module 1 · Iskandar |
+| `/reports/curriculum-gap` | admin, coordinator | curriculum gap report: job-ad demand per role against skills taught by mapped courses, biggest gaps first (all roadmap skills and gaps-only tabs) | Module 1 · Iskandar |
 | `/company/micro-projects`, `/mentor/micro-projects` | company, mentor | project and application-count lists (read-only first build) | Module 4 · Fiona |
 | `/admin/challenges`, `/admin/challenges/new`, `/admin/challenges/[id]` | admin | add, edit, retire and delete challenges; **Prove and go live** (the grader proves it first); **Suggest a variant (AI)** saves a draft | Module 3 · Azim |
 | `/reports/practice` | admin, coordinator | practice report: per skill, and per student × skill (attempts, pass rate, average score, days to Practised) | Module 3 · Azim |

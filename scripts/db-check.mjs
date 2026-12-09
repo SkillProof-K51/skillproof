@@ -17,6 +17,8 @@ import { shortageReport } from "../apps/web/src/lib/shortage.ts";
 import { parseRoleForm, roleRefusal } from "../apps/web/src/lib/role-form.ts";
 import { checkWeights, scaleTo100 } from "../apps/web/src/lib/role-weights.ts";
 import { firstBlockingTable, parseSkillForm, roadmapRefusal, skillBlockers, skillIdFromName, skillRefusal } from "../apps/web/src/lib/skill-form.ts";
+import { parseCourseForm } from "../apps/web/src/lib/course-form.ts";
+import { curriculumGapReport } from "../apps/web/src/lib/curriculum-gap.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite();
@@ -1326,6 +1328,116 @@ await must("the role form follows the same rules as the skill form", async () =>
   parseRoleForm({ id: "ab", name: "", description: "" }, true).errors?.name &&
   parseRoleForm({ id: "ab", name: "x".repeat(61), description: "" }, true).errors?.name &&
   parseRoleForm({ id: "ab", name: "X", description: "d".repeat(301) }, true).errors?.description);
+
+console.log("\nModule 1 PR B (course maps portal & curriculum gap):");
+// Course form rules checked against public.courses' real constraints, the INSERT/DELETE-only
+// skill-mapping flow, and the curriculum gap report verified against hand-worked numbers.
+await must("the course form trims and accepts a valid code and name", async () =>
+  same(parseCourseForm({ code: " BITM2113 ", name: " Web Application Development " }), {
+    ok: true,
+    course: { code: "BITM2113", name: "Web Application Development" },
+  }));
+await must("course codes must be 4 to 12 uppercase letters/digits with no spaces", async () =>
+  ["", "ABC", "bitm2113", "BITM 2113", "BITM-2113", "A".repeat(13)].every((code) => parseCourseForm({ code, name: "X" }).errors?.code) &&
+  ["AB12", "BITM2113", "A12345678901"].every((code) => parseCourseForm({ code, name: "X" }).ok));
+await must("course names are required and at most 120 characters (emoji counted as one)", async () =>
+  parseCourseForm({ code: "BITM2113", name: "   " }).errors?.name &&
+  parseCourseForm({ code: "BITM2113", name: "x".repeat(121) }).errors?.name &&
+  parseCourseForm({ code: "BITM2113", name: "x".repeat(120) }).ok &&
+  parseCourseForm({ code: "BITM2113", name: "\u{1F600}".repeat(120) }).ok);
+await must("every seeded course passes the course form", async () => {
+  const rows = (await db.query(`select code, name from public.courses order by code`)).rows;
+  return rows.length === 4 && rows.every((c) => parseCourseForm(c).ok);
+});
+await expect("the database accepts a course name at the 120-character limit", () =>
+  rolledBack(() => q(COORD_OK, `insert into public.courses (code, name) values ('TEST1200', '${"x".repeat(120)}')`)), "affected:1");
+await expect("the database refuses a course name over 120 characters", () =>
+  q(COORD_OK, `insert into public.courses (code, name) values ('TEST1201', '${"x".repeat(121)}')`), "refused:23514");
+await expect("the database refuses an empty course name", () =>
+  q(COORD_OK, `insert into public.courses (code, name) values ('TEST1202', '')`), "refused:23514");
+await expect("the database refuses a duplicate course code", () =>
+  q(COORD_OK, `insert into public.courses (code, name) values ('BITM2113', 'Duplicate')`), "refused:23505");
+await must("replacing a course's mapped skills uses INSERT and DELETE only (never UPDATE)", () =>
+  rolledBack(async () => {
+    const before = (await q(COORD_OK, `select skill_id from public.course_skills where course_code = 'BITM2113' order by skill_id`)).rows.map((r) => r.skill_id);
+    const wanted = ["html_css", "javascript", "react"]; // drop php, add react
+    const toAdd = wanted.filter((id) => !before.includes(id));
+    const toRemove = before.filter((id) => !wanted.includes(id));
+    if (toAdd.length) {
+      await q(COORD_OK, `insert into public.course_skills (course_code, skill_id) values ${toAdd.map((id) => `('BITM2113', '${id}')`).join(", ")}`);
+    }
+    if (toRemove.length) {
+      await q(COORD_OK, `delete from public.course_skills where course_code = 'BITM2113' and skill_id in (${toRemove.map((id) => `'${id}'`).join(", ")})`);
+    }
+    const after = (await q(COORD_OK, `select skill_id from public.course_skills where course_code = 'BITM2113' order by skill_id`)).rows.map((r) => r.skill_id);
+    return same(before, ["html_css", "javascript", "php"]) && same(after, wanted);
+  }));
+
+// Curriculum gap report: run against the real seeded roles, weights and course maps from Postgres
+const gapRoles = (await db.query(`
+  select r.id, r.name, s.skill_id, sk.name as skill, s.position, s.weight
+  from public.job_roles r
+  join public.job_role_skills s on s.job_role_id = r.id
+  join public.skills sk on sk.id = s.skill_id
+  order by r.name, s.position`)).rows;
+const gapRoleMap = new Map();
+for (const row of gapRoles) {
+  if (!gapRoleMap.has(row.id)) gapRoleMap.set(row.id, { id: row.id, name: row.name, skills: [] });
+  gapRoleMap.get(row.id).skills.push({ skillId: row.skill_id, skill: row.skill, position: row.position, weight: row.weight });
+}
+const gapCoursesRows = (await db.query(`
+  select c.code, c.name, cs.skill_id
+  from public.courses c
+  left join public.course_skills cs on cs.course_code = c.code
+  order by c.code, cs.skill_id`)).rows;
+const gapCourseMap = new Map();
+for (const row of gapCoursesRows) {
+  if (!gapCourseMap.has(row.code)) gapCourseMap.set(row.code, { code: row.code, name: row.name, skillIds: [] });
+  if (row.skill_id) gapCourseMap.get(row.code).skillIds.push(row.skill_id);
+}
+const seededGap = curriculumGapReport([...gapRoleMap.values()], [...gapCourseMap.values()]);
+
+await must("curriculum gap on seeded data matches hand-worked numbers (Mobile 45, Data 40, QA 26, Web 8)", async () => {
+  const byId = Object.fromEntries(seededGap.roles.map((r) => [r.roleId, r]));
+  return (
+    seededGap.courseCount === 4 &&
+    seededGap.mappedSkillCount === 7 &&
+    seededGap.rows.length === 19 &&
+    seededGap.missing.length === 6 &&
+    same(seededGap.roles.map((r) => r.roleId), ["mobile", "data", "qa", "web"]) &&
+    byId.web.coveredPercent === 92 && byId.web.gapPercent === 8 && byId.web.coveredCount === 5 && byId.web.missingCount === 1 &&
+    byId.data.coveredPercent === 60 && byId.data.gapPercent === 40 && byId.data.coveredCount === 2 && byId.data.missingCount === 2 &&
+    byId.mobile.coveredPercent === 55 && byId.mobile.gapPercent === 45 && byId.mobile.coveredCount === 2 && byId.mobile.missingCount === 2 &&
+    byId.qa.coveredPercent === 74 && byId.qa.gapPercent === 26 && byId.qa.coveredCount === 4 && byId.qa.missingCount === 1
+  );
+});
+await must("a skill taught by two courses (Testing: BITP3253 + BITP3453) is counted once and lists both courses", async () => {
+  const qaTesting = seededGap.rows.find((r) => r.roleId === "qa" && r.skillId === "testing");
+  return qaTesting?.covered === true && qaTesting.gap === 0 && same(qaTesting.courses.map((c) => c.code), ["BITP3253", "BITP3453"]);
+});
+await must("missing skills are ordered biggest gap first across all roles", async () =>
+  same(
+    seededGap.missing.map((m) => `${m.roleId}:${m.skillId}:${m.gap}`),
+    ["qa:test_automation:26", "mobile:git:25", "data:excel:24", "mobile:react_native:20", "data:python:16", "web:react:8"],
+  ));
+await must("curriculum gap edge cases: no courses → 100% gap; all covered → 0% gap; empty roadmap → 0/0; duplicate course skills counted once; non-100 weights rounded to integers summing to 100", async () => {
+  const noCourses = curriculumGapReport([...gapRoleMap.values()], []);
+  const allCovered = curriculumGapReport(
+    [{ id: "r1", name: "Role 1", skills: [{ skillId: "sql", skill: "SQL", position: 1, weight: 60 }, { skillId: "git", skill: "Git", position: 2, weight: 40 }] }],
+    [{ code: "C1001", name: "Course 1", skillIds: ["sql", "sql", "git"] }],
+  );
+  const emptyRole = curriculumGapReport([{ id: "empty", name: "Empty Role", skills: [] }], []);
+  const partialTotal = curriculumGapReport(
+    [{ id: "p", name: "Partial", skills: [{ skillId: "sql", skill: "SQL", position: 1, weight: 60 }, { skillId: "git", skill: "Git", position: 2, weight: 20 }] }],
+    [{ code: "C1001", name: "Course 1", skillIds: ["sql"] }],
+  );
+  return (
+    noCourses.roles.every((r) => r.gapPercent === 100 && r.coveredPercent === 0 && r.missingCount === r.skillsCount) &&
+    allCovered.roles[0].gapPercent === 0 && allCovered.roles[0].coveredPercent === 100 && allCovered.missing.length === 0 &&
+    emptyRole.roles[0].coveredPercent === 0 && emptyRole.roles[0].gapPercent === 0 && emptyRole.roles[0].totalWeight === 0 &&
+    partialTotal.roles[0].coveredPercent === 75 && partialTotal.roles[0].gapPercent === 25 && partialTotal.roles[0].gapWeight === 20
+  );
+});
 
 console.log(failures ? `\n✗ ${failures} check(s) failed` : "\n✓ all checks passed");
 process.exit(failures ? 1 : 0);
