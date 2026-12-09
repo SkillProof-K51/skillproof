@@ -12,6 +12,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 import type { AnswerKey, ChallengeForGrading } from "../_shared/grade/index.mts";
+import { geminiModels } from "../_shared/gemini.mts";
 import { proveChallenge } from "../_shared/grade/prove.mts";
 import { suggestVariant, type Variant } from "./suggest.ts";
 
@@ -20,7 +21,6 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-const DEFAULT_MODEL = "gemini-flash-latest";
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -81,7 +81,7 @@ Deno.serve(async (req) => {
   if (!apiKey) return refuse(503, "The AI isn't set up on the server yet (GEMINI_API_KEY).");
   let variant: Variant;
   try {
-    variant = await suggestVariant({ apiKey, model: Deno.env.get("GEMINI_MODEL") || DEFAULT_MODEL }, challenge, key);
+    variant = await suggestVariant({ apiKey, models: geminiModels((n) => Deno.env.get(n)) }, challenge, key);
   } catch (e) {
     return refuse(503, e instanceof Error ? e.message : "The AI couldn't draft a variant. Try again.");
   }

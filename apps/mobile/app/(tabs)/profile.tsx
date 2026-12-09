@@ -1,24 +1,22 @@
 import { gap, layout, space } from "@skillproof/tokens";
-import { Fragment, useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import {
   Button,
   Card,
-  Divider,
   EmptyState,
-  Hero,
-  ListRow,
   Screen,
-  SectionHeader,
-  SegmentedControl,
-  SkillLogo,
-  StatusBadge,
   Text,
-  TopBar,
   useToast,
 } from "../../components/ui";
 
+import { ProfileHeader } from "../../components/profile/ProfileHeader";
+import { TargetRoleCard } from "../../components/profile/TargetRoleCard";
+import { SkillsSection } from "../../components/profile/SkillsSection";
+import { SavedProjectsSection } from "../../components/profile/SavedProjectsSection";
+import { AboutSection } from "../../components/profile/AboutSection";
+import { useLoad } from "../../lib/useLoad";
 import { logOut } from "../../lib/auth";
 import {
   getProfileData,
@@ -26,20 +24,11 @@ import {
   type StudentAim,
 } from "../../lib/profile";
 
-const LOGO = 24;
-const SLOT = LOGO * 2 + space.xxs;
-const INSET = SLOT + space.md;
-
-const AIM_OPTIONS = [
-  { value: "internship", label: "Internship" },
-  { value: "first_job", label: "First Job" },
-  { value: "freelance", label: "Freelance" },
-] as const;
-
 export default function ProfileScreen() {
-  const data = getProfileData();
-
-  const [aim, setAim] = useState<StudentAim>(data?.student.aim ?? "internship");
+  const { data, error: loadError, reload } = useLoad(getProfileData);
+  const [selectedAim, setSelectedAim] = useState<StudentAim>();
+  const aim = selectedAim ?? data?.student.aim ?? "internship";
+  const savingAim = useRef(false);
   const toast = useToast();
 
   const leave = () =>
@@ -53,99 +42,72 @@ export default function ProfileScreen() {
         }),
     );
 
+  if (data === undefined && !loadError) {
+    return (
+      <Screen>
+        <View style={styles.content}>
+          <Text color="secondary">Loading your profile...</Text>
+        </View>
+      </Screen>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Screen>
+        <View style={styles.content}>
+          <EmptyState
+            title="Couldn't load your profile"
+            body={loadError}
+            action={{ label: "Try again", onPress: reload }}
+          />
+          <Button label="Log out" variant="secondary" block onPress={leave} />
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
-      <Hero>
-        <TopBar />
-        <View style={styles.heading}>
-          <Text variant="title" accessibilityRole="header">
-            My Profile
-          </Text>
-          <Text variant="small" color="secondary">
-            Your skills and career direction
-          </Text>
-        </View>
-      </Hero>
-
       <View style={styles.content}>
         {data ? (
           <>
-            <Card>
-              <Text variant="title">{data.student.name}</Text>
+            <ProfileHeader student={data.student} />
 
-              <Text variant="small" color="secondary">
-                {data.student.programme} · Year {data.student.year ?? "Not set"}
-              </Text>
+            <TargetRoleCard
+              targetRole={data.targetRole}
+              readiness={data.readiness}
+              ready={data.ready}
+            />
 
-              <Divider />
+            <SkillsSection skills={data.skills} />
 
-              <Text variant="small" color="secondary">
-                TARGET ROLE
-              </Text>
+            <SavedProjectsSection projects={data.projects} />
 
-              <Text variant="title">{data.targetRole}</Text>
-            </Card>
+            <AboutSection
+              student={data.student}
+              aim={aim}
+              onAimChange={(nextAim) => {
+                if (savingAim.current) return;
+                savingAim.current = true;
+                const previous = selectedAim;
+                setSelectedAim(nextAim);
 
-            <Card>
-              <Text variant="small" color="secondary">
-                CAREER AIM
-              </Text>
+                updateStudentAim(nextAim).catch((e: unknown) => {
+                  setSelectedAim(previous);
 
-              <SegmentedControl
-                options={[...AIM_OPTIONS]}
-                value={aim}
-                onChange={(nextAim) => {
-                  const previous = aim;
-                  setAim(nextAim);
-                  updateStudentAim(nextAim).catch((e: unknown) => {
-                    setAim(previous);
-                    toast({
-                      message:
-                        e instanceof Error
-                          ? e.message
-                          : "Couldn't save your aim. Try again.",
-                      tone: "error",
-                    });
+                  toast({
+                    message:
+                      e instanceof Error
+                        ? e.message
+                        : "Couldn't save your aim. Try again.",
+                    tone: "error",
                   });
-                }}
-                accessibilityLabel="Choose your career aim"
-              />
-            </Card>
-
-            <Card>
-              <Text variant="small" color="secondary">
-                READINESS
-              </Text>
-
-              <Text variant="title">{data.readiness}%</Text>
-
-              <Text
-                variant="small"
-                color={data.ready ? "success" : "secondary"}
-              >
-                {data.ready ? "Ready" : "Keep practising"}
-              </Text>
-            </Card>
-
-            <SectionHeader title="Your Skills Roadmap" />
-
-            <Card style={styles.list}>
-              {data.skills.map((skill, index) => (
-                <Fragment key={skill.skill}>
-                  {index > 0 ? <Divider inset={INSET} /> : null}
-
-                  <ListRow
-                    title={skill.skill}
-                    leading={
-                      <View style={styles.slot}>
-                        <SkillLogo skill={skill.skill} size={LOGO} />
-                      </View>
-                    }
-                    trailing={<StatusBadge status={skill.status} />}
-                  />
-                </Fragment>
-              ))}
-            </Card>
+                }).finally(() => {
+                  savingAim.current = false;
+                });
+              }}
+            />
           </>
         ) : (
           <Card>
@@ -164,19 +126,9 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  heading: {
-    gap: space.xxs,
-    marginTop: space.lg,
-  },
   content: {
     paddingHorizontal: layout.gutter,
+    paddingTop: space.xl,
     gap: gap.loose,
-  },
-  list: {
-    paddingVertical: space.xs,
-  },
-  slot: {
-    width: SLOT,
-    alignItems: "center",
   },
 });

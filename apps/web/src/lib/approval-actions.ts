@@ -9,7 +9,7 @@ import { isTestMode } from "./testMode";
 export type DecisionResult = { ok: boolean; message: string };
 
 /**
- * Approves or rejects a waiting company or coordinator. Checked twice: here (an admin is signed
+ * Approves or rejects a waiting company, mentor or coordinator. Checked twice: here (an admin is signed
  * in) and by the database (only an active admin may change a status — portal_accounts migration).
  */
 export async function decideAccount(id: string, name: string, decision: "active" | "rejected"): Promise<DecisionResult> {

@@ -1,13 +1,13 @@
 # The web portal: design and set-up
 
-The portal (`apps/web`) is where companies, mentors, university coordinators and admins work. Students use the app. Designed and approved 28 Oct 2026 (Azim): all four web roles in one shell, mentors join with a company code, coordinators register and wait for approval, shadcn/ui in look A. How to build a page in it: [`ui.md` › The web portal](ui.md#the-web-portal).
+The portal (`apps/web`) is where companies, mentors, university coordinators and admins work. Students use the app. Designed and approved 28 Oct 2026 (Azim): all four web roles in one shell, mentors join with a company code, coordinators register and wait for approval, shadcn/ui in look A. Since 9 Dec (Dr. Farah, 3 Dec meeting) a mentor waits for the admin too: the code links them to the company, the admin lets them in. How to build a page in it: [`ui.md` › The web portal](ui.md#the-web-portal).
 
 ## 1. Who gets in, and how
 
 | Account | Registers at | Gives us | Starts as | Approved by | Lands on |
 |---|---|---|---|---|---|
 | Company | `/register/company` | company name, SSM registration no., website (optional); the SSM document after the first sign-in | pending | admin | `/waiting` → `/company` |
-| Mentor | `/register/mentor`, with the company's **join code** | name, job title | active, linked to that company | the company (by giving the code) | `/mentor` |
+| Mentor | `/register/mentor`, with the company's **join code** | name, job title | pending, linked to that company | admin (the company gives the code first) | `/waiting` → `/mentor` |
 | Coordinator | `/register/coordinator` | name, faculty | pending | admin | `/waiting` → `/coordinator` |
 | Admin | — | — | set once in the SQL editor (`update profiles set role = 'admin' where …`) | — | `/admin/approvals` |
 | Student | the app | — | — | — | `/students` ("the app is yours") |
@@ -21,9 +21,10 @@ The portal (`apps/web`) is where companies, mentors, university coordinators and
 | Route | Who | What | Built by |
 |---|---|---|---|
 | `/sign-in`, `/register/*`, `/forgot-password`, `/reset-password` | anyone | sign in, register, reset a password (the app's reset link opens here too) | shared core |
-| `/waiting` | a waiting / rejected company or coordinator | the status; a company uploads its document | shared core |
-| `/admin/approvals` | admin | companies and coordinators waiting: view the document, approve, reject | shared core |
-| `/company` | company | join code, mentors, details | shared core |
+| `/waiting` | a waiting / rejected company, mentor or coordinator | the status; a company uploads its document; a mentor sees which company they joined | shared core |
+| `/admin/approvals` | admin | companies, mentors (with their company and job title) and coordinators waiting: view a company's document, approve, reject | shared core |
+| `/admin/accounts` | admin | every account, read-only, in tabs: companies (status, mentor count), mentors (their company, status), coordinators, students (target role, programme), admins | shared core |
+| `/company` | company | join code, mentors (each one approved or still waiting for the admin), details | shared core |
 | `/mentor`, `/coordinator` | mentor, coordinator | home | shared core |
 | `/admin/skills` | admin | the skill catalogue: add, rename / describe, delete. A skill that students hold, a micro-project needs, a challenge is written for, or a passport points at is refused by the database, and one still on a roadmap is kept by the portal, each in words | Module 1 · Iskandar |
 | `/admin/roles`, `/admin/roles/[id]` | admin | roles: add, rename / describe, delete (kept while a student aims at it); a role's roadmap: add / remove skills, reorder, set weights. It saves only when the weights add up to 100 | Module 1 · Iskandar |

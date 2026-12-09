@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { MicroProjectsTable } from "@/components/micro-projects/MicroProjectsTable";
 import { PageHeader } from "@/components/portal/PageHeader";
+import { Button } from "@/components/ui/button";
 import { requireAccount } from "@/lib/account";
 import { getMentors, getMyCompany } from "@/lib/company";
 import { getCompanyMicroProjects } from "@/lib/micro-projects";
 
 export const metadata: Metadata = { title: "Micro-projects · SkillProof Portal" };
 
-/** Company view of projects prepared by its mentors. Project editing belongs to the mentor. */
+/** Company view of its mentor-assigned micro-project briefs. */
 export default async function CompanyMicroProjectsPage() {
   const account = await requireAccount(["company"]);
   const company = await getMyCompany(account.id);
@@ -20,10 +22,11 @@ export default async function CompanyMicroProjectsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Micro-projects"
-        description="See the short projects your mentors prepare for students and track applications. Mentors manage project details and student work."
+        description="Short, real briefs your mentors run. A student's work, rated 3 out of 5 or more, verifies the skills it checks."
+        actions={<><Button variant="outline" render={<Link href="/company/reports/completion" />}>Completion report</Button><Button render={<Link href="/company/micro-projects/new" />}>+ New micro-project</Button></>}
       />
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium text-muted-foreground">Projects · {projects.length}</h2>
+        <p className="text-sm text-muted-foreground">Students can apply only once every skill a project checks is Practised — so every applicant has passed 3 challenges in each.</p>
         <MicroProjectsTable projects={projects} mentors={mentors} showMentor />
       </section>
     </div>

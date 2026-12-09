@@ -3,22 +3,27 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { ModulePlaceholder } from "../../components/ModulePlaceholder";
 import { ProjectCard } from "../../components/home/ProjectCard";
 import { Button, Card, Chip, Hero, Screen, SegmentedControl, Text } from "../../components/ui";
-import { getProjectTabExample, getProjects } from "../../lib/projects";
+import { getProjectBoardData, getProjectTabExample, type ProjectListApplication } from "../../lib/projects";
+import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
+
+const applicationStatusLabels: Record<ProjectListApplication["status"], string> = { applied: "Applied", accepted: "Accepted", rejected: "Not accepted", withdrawn: "Withdrawn", completed: "Completed" };
 
 /** Module 4's TEST MODE project list, with filters for matches, applications and completed work. */
 export default function ProjectsScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState<"for-you" | "applied" | "done">("for-you");
-  const projects = getProjects();
+  const { data: board, error, reload, refresh } = useLoad(getProjectBoardData);
+  useRefreshOnFocus(refresh);
 
-  if (!projects) return <ModulePlaceholder title="Projects" module="Module 4" owner="Fiona" />;
+  if (error) return <Screen><Hero><Text variant="title">Projects</Text></Hero><View style={styles.content}><Card><Text variant="heading">Couldn’t load projects</Text><Text variant="small" color="secondary">{error}</Text><Button label="Try again" variant="secondary" onPress={reload} /></Card></View></Screen>;
+  if (!board) return <Screen><Hero><Text variant="title">Projects</Text></Hero><View style={styles.content}><Card><Text variant="small" color="secondary">Loading projects…</Text></Card></View></Screen>;
 
-  const openProjects = projects.filter((project) => !project.lockedBy);
-  const lockedProjects = projects.filter((project) => project.lockedBy);
+  const openProjects = board.projects.filter((project) => !project.lockedBy);
+  const lockedProjects = board.projects.filter((project) => project.lockedBy);
   const example = filter === "for-you" ? null : getProjectTabExample(filter);
+  const applications = board.applications.filter((application) => filter === "applied" ? application.status !== "completed" : application.status === "completed");
   const openProject = (id: string) => router.push({ pathname: "/projects/[id]", params: { id } });
   const practise = () => router.navigate("/(tabs)/challenges");
 
@@ -40,7 +45,7 @@ export default function ProjectsScreen() {
         {filter === "for-you" ? (
           <>
             {openProjects.map((project, index) => (
-              <ProjectCard key={project.id} project={project} eyebrow={index === 0 ? "Best match" : "Good fit"} onView={() => openProject(project.id)} onPractise={practise} />
+              <ProjectCard key={project.id} project={project} eyebrow={project.fitPercent === undefined ? "Open project" : index === 0 ? "Best match" : "Good fit"} onView={() => openProject(project.id)} onPractise={practise} />
             ))}
             {lockedProjects.length ? (
               <>
@@ -68,7 +73,24 @@ export default function ProjectsScreen() {
               onPress={() => router.push({ pathname: filter === "applied" ? "/projects/status/[id]" : "/projects/rating/[id]", params: { id: example.projectId } })}
             />
           </Card>
-        ) : null}
+        ) : applications.length ? applications.map((application) => (
+          <Card key={application.id} style={styles.applicationCard}>
+            <View style={styles.row}>
+              <View style={styles.grow}>
+                <Text variant="sectionLabel" color={application.status === "completed" ? "verified" : "practised"}>{applicationStatusLabels[application.status]}</Text>
+                <Text variant="heading">{application.title}</Text>
+                <Text variant="caption" color="secondary">{application.summary}</Text>
+              </View>
+              <Chip label={applicationStatusLabels[application.status]} tone={application.status === "completed" ? "verified" : "practised"} />
+            </View>
+            <Button
+              label={application.status === "completed" ? "View rating" : "View application"}
+              variant="secondary"
+              block
+              onPress={() => router.push({ pathname: application.status === "completed" ? "/projects/rating/[id]" : "/projects/status/[id]", params: { id: application.id } })}
+            />
+          </Card>
+        )) : <Card><Text variant="small" color="secondary">{filter === "applied" ? "Your applications will appear here." : "Completed projects will appear here."}</Text></Card>}
       </View>
     </Screen>
   );

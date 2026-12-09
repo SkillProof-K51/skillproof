@@ -60,7 +60,7 @@ The app never sends a score and never sees an answer key (rules 2, 5, 7). A stud
    ```bash
    supabase secrets set GEMINI_API_KEY=<your key> --project-ref oynroogyodgtdtdzkbwt
    ```
-   Optional: `GEMINI_MODEL` pins a model; without it the function uses `gemini-flash-latest` (Google's alias for its current Flash). Redeploy `grade-attempt` after the PR B merge. Without a key, Explain it answers "The AI grader isn't set up on the server yet" and the other kinds work as before.
+   Optional: `GEMINI_MODEL` pins a model; without it the function uses `gemini-flash-latest` (Google's alias for its current Flash). When Google answers busy (500–504) the call tries the same model once more after 1.5 s; on 429 (that model's free quota) or when it's still busy, it tries a backup model with its own quota, `gemini-flash-lite-latest` (pin another with `GEMINI_FALLBACK_MODEL`). Both functions share this in `supabase/functions/_shared/gemini.mts`. Redeploy `grade-attempt` after the PR B merge. Without a key, Explain it answers "The AI grader isn't set up on the server yet" and the other kinds work as before.
 5. **The portal's Go live (PR B2)**: deploy the second function (it uses the same secrets):
    ```bash
    supabase functions deploy challenge-admin --project-ref oynroogyodgtdtdzkbwt --use-api

@@ -10,7 +10,7 @@ export default function RegisterMentorPage() {
   return (
     <AuthCard
       title="Join as a mentor"
-      description="Use the join code from your company's SkillProof page. You can start straight away."
+      description="Use the join code from your company's SkillProof page. An admin approves your account before you can start."
       footer={
         <Link href="/register" className="text-primary hover:underline">
           Register as someone else

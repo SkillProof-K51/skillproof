@@ -60,14 +60,14 @@ const FIT_FOR_LOCKED_DEMOS: Record<string, number> = { bookstore: 48, sales: 36 
 
 export type ProjectSkill = { id: string; name: string; status: SkillStatus };
 export type Project = Omit<MicroProject, "fitPercent"> & {
-  fitPercent: number;
-  partner: string;
+  fitPercent?: number;
+  partner?: string;
   summary: string;
   description: string;
-  duration: string;
-  mentor: string;
-  mentorInitials: string;
-  mentorRole: string;
+  duration?: string;
+  mentor?: string;
+  mentorInitials?: string;
+  mentorRole?: string;
   deliverables: string[];
   rubric: string[];
   requiredSkills: ProjectSkill[];
