@@ -1060,19 +1060,19 @@ const unmap = (course, skill) => `delete from public.course_skills where course_
 const newCourse = `insert into public.courses (code, name) values ('TEST1001', 'Test course')`;
 
 await expect("a student reads the 4 courses", () => q(HARIZ, `select code from public.courses`), "rows:4");
-await expect("… and the 8 skills they teach", () => q(HARIZ, `select skill_id from public.course_skills`), "rows:8");
-await expect("the unconfirmed mappings stay out (Web SQL, Mobile SQL, QA test automation)", () =>
-  q(HARIZ, `select 1 from public.course_skills where (course_code, skill_id) in (('BITM2113', 'sql'), ('BITP3453', 'sql'), ('BITP3253', 'test_automation'))`), "rows:0");
-// Which roadmap skills some course teaches, per role: the research draft's findings (Web 5 of 6, Data 2 of 4,
-// Mobile 2 of 4, QA 4 of 5). Skills, not weights: the admin's weight test above leaves Web's HTML and CSS at 30.
-await expect("the map covers the roadmap skills the research draft found, per role", async () => {
+await expect("… and the 11 skills they teach", () => q(HARIZ, `select skill_id from public.course_skills`), "rows:11");
+await expect("the three lecturer-confirmed mappings are in (Web SQL, Mobile SQL, QA test automation)", () =>
+  q(HARIZ, `select 1 from public.course_skills where (course_code, skill_id) in (('BITM2113', 'sql'), ('BITP3453', 'sql'), ('BITP3253', 'test_automation'))`), "rows:3");
+// Which roadmap skills some course teaches, per role: Web 5 of 6, Data 2 of 4, Mobile 2 of 4,
+// QA 5 of 5 (after lecturers confirmed Web SQL, Mobile SQL, and QA test automation on 10 Dec).
+await expect("the map covers the confirmed roadmap skills, per role", async () => {
   const r = await db.query(`
     select r.id, string_agg(s.skill_id, ' ' order by s.skill_id) as covered
     from public.job_roles r join public.job_role_skills s on s.job_role_id = r.id
     where exists (select 1 from public.course_skills c where c.skill_id = s.skill_id)
     group by r.id order by r.id`);
   const got = r.rows.map((x) => `${x.id}: ${x.covered}`).join("; ");
-  const want = "data: data_vis sql; mobile: rest_api testing; qa: javascript rest_api sql testing; web: html_css javascript php rest_api sql";
+  const want = "data: data_vis sql; mobile: rest_api testing; qa: javascript rest_api sql test_automation testing; web: html_css javascript php rest_api sql";
   if (got !== want) throw new Error(got);
   return r;
 }, "ok");
@@ -1087,7 +1087,7 @@ await expect("a student can't delete a course", () => q(HARIZ, `delete from publ
 await expect("a mentor can't change a map", () => q(MENTOR2, mapRow("BITM2113", "react")), "refused:42501");
 await expect("a coordinator who isn't approved yet can't either", () => q(COORD_NEW, mapRow("BITM2113", "react")), "refused:42501");
 
-await expect("the coordinator reads the map", () => q(COORD_OK, `select skill_id from public.course_skills`), "rows:8");
+await expect("the coordinator reads the map", () => q(COORD_OK, `select skill_id from public.course_skills`), "rows:11");
 await expect("the coordinator adds a skill to a course", () => q(COORD_OK, mapRow("BITM2113", "react")), "affected:1");
 await expect("a course teaches a skill once", () => q(COORD_OK, mapRow("BITM2113", "react")), "refused:23505");
 await expect("the coordinator removes it", () => q(COORD_OK, unmap("BITM2113", "react")), "affected:1");
@@ -1123,9 +1123,9 @@ await expect("a skill a course teaches can be deleted, and it leaves the map", a
   if (r.rows.length) throw new Error(`${r.rows.length} row(s) left`);
   return r;
 }, "ok");
-await expect("the map is as seeded again: 4 courses, 8 skills", async () => {
+await expect("the map is as seeded again: 4 courses, 11 skills", async () => {
   const r = await db.query(`select (select count(*) from public.courses)::int as courses, (select count(*) from public.course_skills)::int as skills`);
-  if (r.rows[0].courses !== 4 || r.rows[0].skills !== 8) throw new Error(JSON.stringify(r.rows[0]));
+  if (r.rows[0].courses !== 4 || r.rows[0].skills !== 11) throw new Error(JSON.stringify(r.rows[0]));
   return r;
 }, "ok");
 
@@ -1360,7 +1360,7 @@ await expect("the database refuses a duplicate course code", () =>
 await must("replacing a course's mapped skills uses INSERT and DELETE only (never UPDATE)", () =>
   rolledBack(async () => {
     const before = (await q(COORD_OK, `select skill_id from public.course_skills where course_code = 'BITM2113' order by skill_id`)).rows.map((r) => r.skill_id);
-    const wanted = ["html_css", "javascript", "react"]; // drop php, add react
+    const wanted = ["html_css", "javascript", "react", "sql"]; // drop php, add react
     const toAdd = wanted.filter((id) => !before.includes(id));
     const toRemove = before.filter((id) => !wanted.includes(id));
     if (toAdd.length) {
@@ -1370,7 +1370,7 @@ await must("replacing a course's mapped skills uses INSERT and DELETE only (neve
       await q(COORD_OK, `delete from public.course_skills where course_code = 'BITM2113' and skill_id in (${toRemove.map((id) => `'${id}'`).join(", ")})`);
     }
     const after = (await q(COORD_OK, `select skill_id from public.course_skills where course_code = 'BITM2113' order by skill_id`)).rows.map((r) => r.skill_id);
-    return same(before, ["html_css", "javascript", "php"]) && same(after, wanted);
+    return same(before, ["html_css", "javascript", "php", "sql"]) && same(after, wanted);
   }));
 
 // Curriculum gap report: run against the real seeded roles, weights and course maps from Postgres
@@ -1397,28 +1397,32 @@ for (const row of gapCoursesRows) {
 }
 const seededGap = curriculumGapReport([...gapRoleMap.values()], [...gapCourseMap.values()]);
 
-await must("curriculum gap on seeded data matches hand-worked numbers (Mobile 45, Data 40, QA 26, Web 8)", async () => {
+await must("curriculum gap on seeded data matches hand-worked numbers (Mobile 45, Data 40, Web 8, QA 0)", async () => {
   const byId = Object.fromEntries(seededGap.roles.map((r) => [r.roleId, r]));
   return (
     seededGap.courseCount === 4 &&
-    seededGap.mappedSkillCount === 7 &&
+    seededGap.mappedSkillCount === 8 &&
     seededGap.rows.length === 19 &&
-    seededGap.missing.length === 6 &&
-    same(seededGap.roles.map((r) => r.roleId), ["mobile", "data", "qa", "web"]) &&
+    seededGap.missing.length === 5 &&
+    same(seededGap.roles.map((r) => r.roleId), ["mobile", "data", "web", "qa"]) &&
     byId.web.coveredPercent === 92 && byId.web.gapPercent === 8 && byId.web.coveredCount === 5 && byId.web.missingCount === 1 &&
     byId.data.coveredPercent === 60 && byId.data.gapPercent === 40 && byId.data.coveredCount === 2 && byId.data.missingCount === 2 &&
     byId.mobile.coveredPercent === 55 && byId.mobile.gapPercent === 45 && byId.mobile.coveredCount === 2 && byId.mobile.missingCount === 2 &&
-    byId.qa.coveredPercent === 74 && byId.qa.gapPercent === 26 && byId.qa.coveredCount === 4 && byId.qa.missingCount === 1
+    byId.qa.coveredPercent === 100 && byId.qa.gapPercent === 0 && byId.qa.coveredCount === 5 && byId.qa.missingCount === 0
   );
 });
-await must("a skill taught by two courses (Testing: BITP3253 + BITP3453) is counted once and lists both courses", async () => {
+await must("skills taught by multiple courses (Testing: 2 courses; SQL: 3 courses) are counted once and list every course", async () => {
   const qaTesting = seededGap.rows.find((r) => r.roleId === "qa" && r.skillId === "testing");
-  return qaTesting?.covered === true && qaTesting.gap === 0 && same(qaTesting.courses.map((c) => c.code), ["BITP3253", "BITP3453"]);
+  const webSql = seededGap.rows.find((r) => r.roleId === "web" && r.skillId === "sql");
+  return (
+    qaTesting?.covered === true && qaTesting.gap === 0 && same(qaTesting.courses.map((c) => c.code), ["BITP3253", "BITP3453"]) &&
+    webSql?.covered === true && webSql.gap === 0 && same(webSql.courses.map((c) => c.code), ["BITM2113", "BITP3363", "BITP3453"])
+  );
 });
 await must("missing skills are ordered biggest gap first across all roles", async () =>
   same(
     seededGap.missing.map((m) => `${m.roleId}:${m.skillId}:${m.gap}`),
-    ["qa:test_automation:26", "mobile:git:25", "data:excel:24", "mobile:react_native:20", "data:python:16", "web:react:8"],
+    ["mobile:git:25", "data:excel:24", "mobile:react_native:20", "data:python:16", "web:react:8"],
   ));
 await must("curriculum gap edge cases: no courses → 100% gap; all covered → 0% gap; empty roadmap → 0/0; duplicate course skills counted once; non-100 weights rounded to integers summing to 100", async () => {
   const noCourses = curriculumGapReport([...gapRoleMap.values()], []);

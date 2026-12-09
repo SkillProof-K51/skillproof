@@ -15,7 +15,7 @@ const SKILLS: [string, string, string, [number, number, number, number, number],
   ["react", "React", "Building user interfaces from components.", [16, 2, 3, 41, 18], 0],
   ["nodejs", "Node.js", "JavaScript on the server.", [0, 0, 3, 0, 0], 0],
   ["git", "Git", "Version control: commits, branches and merges.", [9, 1, 3, 22, 9], 0],
-  ["sql", "SQL", "Asking relational databases questions.", [32, 1, 4, 105, 47], 1],
+  ["sql", "SQL", "Asking relational databases questions.", [32, 1, 4, 105, 47], 3],
   ["python", "Python", "General-purpose programming and data work.", [10, 0, 3, 28, 12], 0],
   ["data_vis", "Data visualisation", "Turning data into charts and dashboards.", [7, 0, 3, 15, 6], 1],
   ["testing", "Testing", "Writing and running test cases to check software works.", [2, 0, 3, 5, 2], 2],
@@ -23,7 +23,7 @@ const SKILLS: [string, string, string, [number, number, number, number, number],
   ["rest_api", "REST APIs", "Building and calling web APIs.", [13, 1, 3, 31, 13], 1],
   ["react_native", "React Native", "Mobile apps built with React Native.", [6, 1, 3, 12, 5], 0],
   ["excel", "Excel", "Spreadsheets: formulas, pivot tables and charts.", [15, 0, 3, 35, 16], 0],
-  ["test_automation", "Test automation", "Running tests with tools such as Selenium or Playwright.", [0, 0, 3, 0, 0], 0],
+  ["test_automation", "Test automation", "Running tests with tools such as Selenium or Playwright.", [0, 0, 3, 0, 0], 1],
 ];
 
 const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name);

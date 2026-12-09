@@ -28,14 +28,14 @@ The issue's report uses the union of skills documented by **any** of the mapped 
 | Web Developer | 92 / 100 | HTML and CSS 25, JavaScript 20, SQL 15, PHP 15, REST APIs 17 |
 | Data Analyst | 60 / 100 | SQL 25, Data visualisation 35 |
 | Mobile Developer | 55 / 100 | REST APIs 35, Testing 20 |
-| QA Engineer | 74 / 100 | Testing 32, SQL 13, JavaScript 8, REST APIs 21 |
+| QA Engineer | 100 / 100 | Testing 32, Test automation 26, REST APIs 21, SQL 13, JavaScript 8 |
 
 Weights and skill IDs are copied from merged PR #21 (`20261126170210_catalogue_from_job_ads.sql`); nothing in this draft changes the database or those weights. Since each selected course can contribute to any role, the Data course's SQL lab contributes to Web, Data and QA, and the Mobile course's REST topic contributes to Web, Mobile and QA. This sample-wide union is not a student's personalised coverage: confirm the courses are actually available to the relevant programme and cohort. No skill is counted twice when more than one course documents it.
 
 ## Verify before approval
 
 1. Confirm the four course identities, programme/cohort eligibility, scheduled topics and delivery with the relevant course or programme owners. If available, request a detailed BITM2113 teaching plan; the screenshot and guidebook are sufficient for the present draft but not a full topic inventory. Ask for the BITP3363 SQL lab exercises and visualisation details, and clarify whether the BITP3253 test scripts are automated.
-2. Confirm whether the selected Web or Mobile course actually teaches SQL queries; a MySQL server or SQLite mention alone does not establish that. Check whether React, Git, React Native, Python, Excel or test automation appear in more detailed materials or other approved courses.
+2. ~~Confirm whether the selected Web or Mobile course actually teaches SQL queries, and whether BITP3253 test scripts are automated.~~ Confirmed by course lecturers (10 Dec 2026): BITM2113 and BITP3453 teach SQL queries, and BITP3253 teaches automated test scripts — all three are now included in `supabase/seed.sql` and the CSVs. Check whether React, Git, React Native, Python or Excel appear in other approved courses.
 3. Check programme/cohort eligibility. The union above is an issue #23 sample across four courses; it is not proof every student takes all four.
 4. Compare the source spreadsheets with PR #21. The supplied QA workbook's Ad Skills sheet has 12 distinct ads mentioning API testing, Postman or the other PR-listed REST/API terms; PR #21 states 13. Check the original ads and the Drive version with Azim before changing anything. For Mobile Git, 11 distinct ads contain Git/GitHub/GitLab/version control as separately labelled skills; a twelfth lists Gitflow. Confirm whether Gitflow was intentionally grouped with Git. Grouped counts must count each ad only once.
 5. ~~Verify the three assistant-added Web ads are still open, as issue #23 requests.~~ Checked by Iskandar (10 Dec 2026): confirmed all three Web ads are real listings.

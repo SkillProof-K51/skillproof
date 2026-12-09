@@ -59,13 +59,11 @@ insert into public.courses (code, name) values
   ('BITP3253', 'Software Verification and Validation')
 on conflict (code) do nothing;
 
--- What each course teaches: only what its synopsis or schedule names (the research sheet's
--- "Documented" rows), so the gap report never counts a guess. Left out until a course owner confirms:
--- BITM2113 SQL (the synopsis names a MySQL server), BITP3453 SQL (SQLite and MySQL are named) and
--- BITP3253 test automation (the plan says test scripts, run with tools or by hand).
+-- What each course teaches: the eight skills named in the synopses/schedules plus the three rows
+-- confirmed by course lecturers on 10 Dec 2026 (BITM2113 SQL, BITP3453 SQL, BITP3253 test automation).
 insert into public.course_skills (course_code, skill_id) values
-  ('BITM2113', 'html_css'), ('BITM2113', 'javascript'), ('BITM2113', 'php'),
+  ('BITM2113', 'html_css'), ('BITM2113', 'javascript'), ('BITM2113', 'php'), ('BITM2113', 'sql'),
   ('BITP3363', 'sql'), ('BITP3363', 'data_vis'),
-  ('BITP3453', 'rest_api'), ('BITP3453', 'testing'),
-  ('BITP3253', 'testing')
+  ('BITP3453', 'rest_api'), ('BITP3453', 'testing'), ('BITP3453', 'sql'),
+  ('BITP3253', 'testing'), ('BITP3253', 'test_automation')
 on conflict (course_code, skill_id) do nothing;
