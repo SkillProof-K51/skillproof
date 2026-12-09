@@ -1,18 +1,25 @@
 import type { Metadata } from "next";
 
-import { ModulePlaceholder } from "@/components/portal/ModulePlaceholder";
+import { RolesTable } from "@/components/roles/RolesTable";
+import { PageHeader } from "@/components/portal/PageHeader";
+import { RoleDialog } from "@/components/roles/RoleDialog";
 import { requireAccount } from "@/lib/account";
+import { getRoles } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Roles & weights · SkillProof Portal" };
 
+/** Module 1: the roles students work towards, and how much each skill counts towards Readiness %. */
 export default async function AdminRolesPage() {
   await requireAccount(["admin"]);
+  const roles = await getRoles();
   return (
-    <ModulePlaceholder
-      title="Roles & weights"
-      description="The roles students work towards, and how much each skill counts towards Readiness %."
-      owner="Module 1 · Iskandar"
-      plan="Add, edit and delete roles and their roadmaps, and set each skill's weight from the job-ad counts. Tables ready: job_roles, job_role_skills."
-    />
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Roles & weights"
+        description="Add a role, or open one to change its skills, their order and their weights. A role's weights must add up to 100: the roadmap can't be saved until they do."
+        actions={<RoleDialog />}
+      />
+      <RolesTable roles={roles} />
+    </div>
   );
 }
