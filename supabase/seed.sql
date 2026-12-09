@@ -2,17 +2,19 @@
 -- Weights come from Module 1's job-ad sample (20 ads per role, 26 Nov); how each one is worked out is
 -- in migrations/20261126170210_catalogue_from_job_ads.sql. Still a placeholder, marked so nobody
 -- mistakes it for a finding:
---   · programmes: the faculty's real list replaces these five.
 --   · course map: a draft from four FTMK course outlines (docs/research/m1-course-map-notes-2026-12-02.md),
 --     not yet confirmed by the course owners.
 -- No people here: test accounts are fictional (our persona is Aina Sofea) and are made by signing up.
 
+-- FTMK's six undergraduate programmes (migrations/20261209171405_real_programmes.sql): the id is the
+-- programme code, the name the short one in the degree's brackets.
 insert into public.programmes (id, name) values
-  ('software', 'Software Development'),
-  ('networking', 'Computer Networking'),
-  ('security', 'Computer Security'),
-  ('media', 'Interactive Media'),
-  ('ai', 'Artificial Intelligence')
+  ('bita', 'Cloud Computing and Application'),
+  ('bitc', 'Computer Networking'),
+  ('bitd', 'Database Management'),
+  ('bite', 'Game Technology'),
+  ('bitm', 'Interactive Media'),
+  ('bits', 'Software Development')
 on conflict (id) do nothing;
 
 insert into public.skills (id, name) values
