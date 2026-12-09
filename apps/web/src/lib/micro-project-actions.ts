@@ -102,7 +102,12 @@ export async function decideMicroProjectApplication(id: string, decision: "accep
   if (isTestMode) return { ok: true, message: `TEST MODE: this application was not ${decision}.` };
   const { data, error } = await (await createClient()).from("applications").update({ status: decision })
     .eq("id", id).eq("status", "applied").select("id").maybeSingle();
-  if (error?.code === "23514") return { ok: false, message: "That application can no longer be decided from its current status." };
+  if (error?.code === "23514") {
+    if (decision === "accepted" && error.message.toLowerCase().includes("this project has no places left")) {
+      return { ok: false, message: "This project has no places left. Close it to stop new applications." };
+    }
+    return { ok: false, message: "That application can no longer be decided from its current status." };
+  }
   if (error || !data) return { ok: false, message: "Couldn’t update this application. Refresh and try again." };
   revalidatePath("/mentor/micro-projects");
   revalidatePath("/company/micro-projects");
