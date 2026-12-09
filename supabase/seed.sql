@@ -3,6 +3,8 @@
 -- in migrations/20261126170210_catalogue_from_job_ads.sql. Still a placeholder, marked so nobody
 -- mistakes it for a finding:
 --   · programmes: the faculty's real list replaces these five.
+--   · course map: a draft from four FTMK course outlines (docs/research/m1-course-map-notes-2026-12-02.md),
+--     not yet confirmed by the course owners.
 -- No people here: test accounts are fictional (our persona is Aina Sofea) and are made by signing up.
 
 insert into public.programmes (id, name) values
@@ -47,3 +49,23 @@ insert into public.job_role_skills (job_role_id, skill_id, position, weight) val
   ('qa', 'testing', 1, 32), ('qa', 'sql', 2, 13), ('qa', 'javascript', 3, 8),
   ('qa', 'test_automation', 4, 26), ('qa', 'rest_api', 5, 21)
 on conflict (job_role_id, skill_id) do nothing;
+
+-- Module 1's four-course sample (issue #23), one per role: Web, Data, Mobile, QA. The codes come from
+-- the FTMK guidebook and the teaching plans' file names, not from the schedules themselves.
+insert into public.courses (code, name) values
+  ('BITM2113', 'Web Application Development'),
+  ('BITP3363', 'Data Warehousing and Business Intelligence'),
+  ('BITP3453', 'Mobile Application Development'),
+  ('BITP3253', 'Software Verification and Validation')
+on conflict (code) do nothing;
+
+-- What each course teaches: only what its synopsis or schedule names (the research sheet's
+-- "Documented" rows), so the gap report never counts a guess. Left out until a course owner confirms:
+-- BITM2113 SQL (the synopsis names a MySQL server), BITP3453 SQL (SQLite and MySQL are named) and
+-- BITP3253 test automation (the plan says test scripts, run with tools or by hand).
+insert into public.course_skills (course_code, skill_id) values
+  ('BITM2113', 'html_css'), ('BITM2113', 'javascript'), ('BITM2113', 'php'),
+  ('BITP3363', 'sql'), ('BITP3363', 'data_vis'),
+  ('BITP3453', 'rest_api'), ('BITP3453', 'testing'),
+  ('BITP3253', 'testing')
+on conflict (course_code, skill_id) do nothing;

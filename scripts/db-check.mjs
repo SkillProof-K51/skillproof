@@ -14,6 +14,9 @@ import { AiUnavailable, geminiJudge, gradeAnswer } from "../supabase/functions/_
 import { explainPrompt } from "../supabase/functions/_shared/grade/explain.mts";
 import { proveChallenge } from "../supabase/functions/_shared/grade/prove.mts";
 import { shortageReport } from "../apps/web/src/lib/shortage.ts";
+import { parseRoleForm, roleRefusal } from "../apps/web/src/lib/role-form.ts";
+import { checkWeights, scaleTo100 } from "../apps/web/src/lib/role-weights.ts";
+import { firstBlockingTable, parseSkillForm, roadmapRefusal, skillBlockers, skillIdFromName, skillRefusal } from "../apps/web/src/lib/skill-form.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const db = new PGlite();
@@ -135,16 +138,16 @@ const strayDefiners = definers.rows.map((r) => r.proname).filter((n) => !PUBLIC_
 strayDefiners.length === 0 ? ok(`no definer function in public except ${PUBLIC_DEFINERS.join(", ")} (they belong in private)`) : fail(`definer in public: ${strayDefiners.join(", ")}`);
 
 // The shared core's grants, exactly (the warm-up tables keep Supabase's defaults).
-const CORE = ["profiles", "student_profiles", "programmes", "skills", "job_roles", "job_role_skills", "student_skills", "companies", "mentors", "coordinators"];
+const CORE = ["profiles", "student_profiles", "programmes", "skills", "job_roles", "job_role_skills", "student_skills", "companies", "mentors", "coordinators", "courses", "course_skills"];
 const WANT = {
   "anon:SELECT": ["job_role_skills", "job_roles", "programmes", "skills"],
   "authenticated:SELECT": [...CORE].sort(),
-  "authenticated:INSERT": ["job_role_skills", "job_roles", "programmes", "skills"],
+  "authenticated:INSERT": ["course_skills(course_code,skill_id)", "courses(code,name)", "job_role_skills", "job_roles", "programmes", "skills"],
   "authenticated:UPDATE": [
-    "companies(document_path,join_code,name,ssm_no,website)", "coordinators(faculty)", "job_role_skills", "job_roles",
+    "companies(document_path,join_code,name,ssm_no,website)", "coordinators(faculty)", "courses(code,name)", "job_role_skills", "job_roles",
     "mentors(job_title)", "profiles(full_name,role,status)", "programmes", "skills", "student_profiles(aim,job_role_id,programme_id,year)",
   ],
-  "authenticated:DELETE": ["job_role_skills", "job_roles", "mentors", "programmes", "skills"],
+  "authenticated:DELETE": ["course_skills", "courses", "job_role_skills", "job_roles", "mentors", "programmes", "skills"],
 };
 const got = {};
 // SELECT / INSERT / UPDATE can be granted per column; DELETE, TRUNCATE, TRIGGER only per table.
@@ -1042,6 +1045,287 @@ await expect("both models busy → 4 tries, then AiUnavailable that says try aga
   if (!r.error?.includes("busy right now (503)") || r.asked.join() !== "main,main,backup,backup") throw new Error(JSON.stringify(r));
   return { rows: [] };
 }, "ok");
+
+console.log("\nModule 1 (course maps):");
+// The coordinator above is an admin by now, so these two are new: one approved, one still pending.
+const COORD_OK = "c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1";
+const COORD_NEW = "c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2";
+await signUp(COORD_OK, "suria@example.com", { full_name: "Suria Contoh", role: "coordinator", faculty: "Faculty of ICT" });
+await q(ADMIN, `update public.profiles set status = 'active' where id = $1`, [COORD_OK]);
+await signUp(COORD_NEW, "tan@example.com", { full_name: "Tan Contoh", role: "coordinator", faculty: "Faculty of ICT" });
+const mapRow = (course, skill) => `insert into public.course_skills (course_code, skill_id) values ('${course}', '${skill}')`;
+const unmap = (course, skill) => `delete from public.course_skills where course_code = '${course}' and skill_id = '${skill}'`;
+const newCourse = `insert into public.courses (code, name) values ('TEST1001', 'Test course')`;
+
+await expect("a student reads the 4 courses", () => q(HARIZ, `select code from public.courses`), "rows:4");
+await expect("… and the 8 skills they teach", () => q(HARIZ, `select skill_id from public.course_skills`), "rows:8");
+await expect("the unconfirmed mappings stay out (Web SQL, Mobile SQL, QA test automation)", () =>
+  q(HARIZ, `select 1 from public.course_skills where (course_code, skill_id) in (('BITM2113', 'sql'), ('BITP3453', 'sql'), ('BITP3253', 'test_automation'))`), "rows:0");
+// Which roadmap skills some course teaches, per role: the research draft's findings (Web 5 of 6, Data 2 of 4,
+// Mobile 2 of 4, QA 4 of 5). Skills, not weights: the admin's weight test above leaves Web's HTML and CSS at 30.
+await expect("the map covers the roadmap skills the research draft found, per role", async () => {
+  const r = await db.query(`
+    select r.id, string_agg(s.skill_id, ' ' order by s.skill_id) as covered
+    from public.job_roles r join public.job_role_skills s on s.job_role_id = r.id
+    where exists (select 1 from public.course_skills c where c.skill_id = s.skill_id)
+    group by r.id order by r.id`);
+  const got = r.rows.map((x) => `${x.id}: ${x.covered}`).join("; ");
+  const want = "data: data_vis sql; mobile: rest_api testing; qa: javascript rest_api sql testing; web: html_css javascript php rest_api sql";
+  if (got !== want) throw new Error(got);
+  return r;
+}, "ok");
+await expect("a visitor reads no courses", () => q(null, `select code from public.courses`), "refused:42501");
+await expect("a visitor reads no course maps", () => q(null, `select skill_id from public.course_skills`), "refused:42501");
+
+await expect("a student can't add a skill to a course", () => q(HARIZ, mapRow("BITM2113", "react")), "refused:42501");
+await expect("a student can't remove one", () => q(HARIZ, unmap("BITM2113", "javascript")), "affected:0");
+await expect("a student can't add a course", () => q(HARIZ, newCourse), "refused:42501");
+await expect("a student can't rename a course", () => q(HARIZ, `update public.courses set name = 'x' where code = 'BITM2113'`), "affected:0");
+await expect("a student can't delete a course", () => q(HARIZ, `delete from public.courses where code = 'BITM2113'`), "affected:0");
+await expect("a mentor can't change a map", () => q(MENTOR2, mapRow("BITM2113", "react")), "refused:42501");
+await expect("a coordinator who isn't approved yet can't either", () => q(COORD_NEW, mapRow("BITM2113", "react")), "refused:42501");
+
+await expect("the coordinator reads the map", () => q(COORD_OK, `select skill_id from public.course_skills`), "rows:8");
+await expect("the coordinator adds a skill to a course", () => q(COORD_OK, mapRow("BITM2113", "react")), "affected:1");
+await expect("a course teaches a skill once", () => q(COORD_OK, mapRow("BITM2113", "react")), "refused:23505");
+await expect("the coordinator removes it", () => q(COORD_OK, unmap("BITM2113", "react")), "affected:1");
+await expect("a map row is added or removed, never edited", () =>
+  q(COORD_OK, `update public.course_skills set skill_id = 'react' where course_code = 'BITM2113' and skill_id = 'php'`), "refused:42501");
+await expect("a course can only teach a skill in the catalogue", () => q(COORD_OK, mapRow("BITM2113", "cobol")), "refused:23503");
+await expect("a map row needs a real course", () => q(COORD_OK, mapRow("BITX9999", "react")), "refused:23503");
+await expect("the coordinator adds a course", () => q(COORD_OK, newCourse), "affected:1");
+await expect("a course code is capitals and digits, no spaces", () => q(COORD_OK, `insert into public.courses (code, name) values ('bitm 2113', 'x')`), "refused:23514");
+await expect("the coordinator renames it", () => q(COORD_OK, `update public.courses set name = 'Test course 2' where code = 'TEST1001'`), "affected:1");
+await expect("a corrected course code reaches its map", async () => {
+  await q(COORD_OK, mapRow("TEST1001", "react"));
+  await q(COORD_OK, `update public.courses set code = 'TEST1002' where code = 'TEST1001'`);
+  const r = await q(COORD_OK, `select skill_id from public.course_skills where course_code = 'TEST1002'`);
+  if (r.rows.length !== 1) throw new Error(JSON.stringify(r.rows));
+  return r;
+}, "ok");
+await expect("deleting a course takes its map with it", async () => {
+  await q(COORD_OK, `delete from public.courses where code = 'TEST1002'`);
+  const r = await db.query(`select 1 from public.course_skills where course_code = 'TEST1002'`);
+  if (r.rows.length) throw new Error(`${r.rows.length} row(s) left`);
+  return r;
+}, "ok");
+await expect("the admin changes a map too", async () => {
+  await q(ADMIN, mapRow("BITM2113", "react"));
+  return q(ADMIN, unmap("BITM2113", "react"));
+}, "affected:1");
+await expect("a skill a course teaches can be deleted, and it leaves the map", async () => {
+  await q(ADMIN, `insert into public.skills (id, name) values ('rust', 'Rust')`);
+  await q(COORD_OK, mapRow("BITM2113", "rust"));
+  await q(ADMIN, `delete from public.skills where id = 'rust'`);
+  const r = await db.query(`select 1 from public.course_skills where skill_id = 'rust'`);
+  if (r.rows.length) throw new Error(`${r.rows.length} row(s) left`);
+  return r;
+}, "ok");
+await expect("the map is as seeded again: 4 courses, 8 skills", async () => {
+  const r = await db.query(`select (select count(*) from public.courses)::int as courses, (select count(*) from public.course_skills)::int as skills`);
+  if (r.rows[0].courses !== 4 || r.rows[0].skills !== 8) throw new Error(JSON.stringify(r.rows[0]));
+  return r;
+}, "ok");
+
+console.log("\nModule 1 portal (skills, roles & weights):");
+// What the portal's forms and actions rely on, tried against the real tables. The form's rules, the
+// weight check and the refusal messages live in plain files under apps/web/src/lib, loaded here, so
+// what the admin is told is what these tables do.
+const rolledBack = async (fn) => {
+  await db.query("begin");
+  try {
+    return await fn();
+  } finally {
+    await db.query("rollback");
+  }
+};
+const must = (label, test) => expect(label, async () => { if (!(await test())) throw new Error("it does not hold"); return { rows: [] }; }, "ok");
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const dbError = async (sql, params) => {
+  try {
+    await db.query(sql, params);
+  } catch (e) {
+    return e;
+  }
+  return null;
+};
+// the seed again: the weight check above left Web's HTML and CSS at 30, which makes Web add up to 105
+await expect("put Web's HTML and CSS back to 25", () => q(ADMIN, `update public.job_role_skills set weight = 25 where job_role_id = 'web' and skill_id = 'html_css'`), "affected:1");
+await must("every role's weights add up to 100 again, and the weight check agrees", async () => {
+  const r = await db.query(`select job_role_id, array_agg(weight order by position) as w from public.job_role_skills group by 1`);
+  return r.rows.length === 4 && r.rows.every((x) => checkWeights(x.w).ok && same(scaleTo100(x.w), x.w));
+});
+
+// the skill form
+await must("a new skill is trimmed and accepted", async () => same(parseSkillForm({ id: " react_native ", name: " React Native ", description: " " }, true), { ok: true, skill: { id: "react_native", name: "React Native", description: "" } }));
+await must("a new skill needs an id like the database's: 2 to 40 of a-z, 0-9, _", async () =>
+  ["", "a", "React", "has space", "a-b", "x".repeat(41)].every((id) => parseSkillForm({ id, name: "X", description: "" }, true).errors?.id) &&
+  ["ab", "x".repeat(40), "a_1"].every((id) => parseSkillForm({ id, name: "X", description: "" }, true).ok));
+await must("an existing skill's id is not checked again (it can't change)", async () => parseSkillForm({ id: "", name: "X", description: "" }, false).ok === true);
+await must("the name is needed and at most 60 characters; the description at most 300", async () =>
+  parseSkillForm({ id: "ab", name: "  ", description: "" }, true).errors?.name &&
+  parseSkillForm({ id: "ab", name: "x".repeat(61), description: "" }, true).errors?.name &&
+  parseSkillForm({ id: "ab", name: "x".repeat(60), description: "d".repeat(300) }, true).ok &&
+  parseSkillForm({ id: "ab", name: "X", description: "d".repeat(301) }, true).errors?.description);
+await must("characters are counted as the database counts them (an emoji is one)", async () => parseSkillForm({ id: "ab", name: "\u{1F600}".repeat(60), description: "" }, true).ok === true);
+await must("the first guess at an id from a name", async () =>
+  skillIdFromName("React Native") === "react_native" && skillIdFromName("  C++ / C#  ") === "c_c" && skillIdFromName("Node.js") === "node_js" && skillIdFromName("x ".repeat(40)).length <= 40);
+await must("every seeded skill and role passes its own form (editing one never fails on old data)", async () => {
+  const skills = await db.query(`select id, name, description from public.skills`);
+  const roles = await db.query(`select id, name, description from public.job_roles`);
+  return skills.rows.length === 15 && skills.rows.every((s) => parseSkillForm(s, true).ok) && roles.rows.length === 4 && roles.rows.every((r) => parseRoleForm(r, true).ok);
+});
+
+// the database says the same as the forms
+const bad = { id: "'Bad Id'", name: "'Rust'", description: "''" };
+const addSkill = (v) => `insert into public.skills (id, name, description) values (${v.id}, ${v.name}, ${v.description})`;
+const addRole = (v) => `insert into public.job_roles (id, name, description) values (${v.id}, ${v.name}, ${v.description})`;
+for (const [what, add] of [["skill", addSkill], ["role", addRole]]) {
+  await expect(`the admin can't add a ${what} with an id that breaks the form's rule`, () => q(ADMIN, add({ ...bad })), "refused:23514");
+  await expect(`… a name over 60 characters`, () => q(ADMIN, add({ ...bad, id: "'okid'", name: `'${"x".repeat(61)}'` })), "refused:23514");
+  await expect(`… a description over 300 characters`, () => q(ADMIN, add({ ...bad, id: "'okid'", description: `'${"d".repeat(301)}'` })), "refused:23514");
+  await expect(`… an empty name`, () => q(ADMIN, add({ ...bad, id: "'okid'", name: "''" })), "refused:23514");
+  await expect(`the admin adds a ${what} at the form's limits (60-character name, 300-character description)`, () => rolledBack(() => q(ADMIN, add({ ...bad, id: "'okid'", name: `'${"x".repeat(60)}'`, description: `'${"d".repeat(300)}'` }))), "affected:1");
+}
+await must("a taken name or id says which, by the constraint's name (the actions read it)", async () => {
+  const name = await dbError(`insert into public.skills (id, name) values ('other_sql', 'SQL')`);
+  const id = await dbError(`insert into public.skills (id, name) values ('sql', 'Other')`);
+  const roleName = await dbError(`insert into public.job_roles (id, name) values ('other_web', 'Web Developer')`);
+  const roleId = await dbError(`insert into public.job_roles (id, name) values ('web', 'Other')`);
+  return name?.code === "23505" && /skills_name_key/.test(name.message) && id?.code === "23505" && !/skills_name_key/.test(id.message) &&
+    roleName?.code === "23505" && /job_roles_name_key/.test(roleName.message) && roleId?.code === "23505" && !/job_roles_name_key/.test(roleId.message);
+});
+await expect("a student can't add a role", () => q(HARIZ, `insert into public.job_roles (id, name) values ('devops', 'DevOps Engineer')`), "refused:42501");
+await expect("a coordinator can't add a role or a skill", async () => {
+  await q(COORD_OK, `insert into public.skills (id, name) values ('go', 'Go')`);
+}, "refused:42501");
+await expect("a coordinator can't edit a roadmap", () => q(COORD_OK, `update public.job_role_skills set weight = 1 where job_role_id = 'web'`), "affected:0");
+await expect("the admin adds a role, renames it and deletes it", () =>
+  rolledBack(async () => {
+    await q(ADMIN, `insert into public.job_roles (id, name) values ('devops', 'DevOps Engineer')`);
+    await q(ADMIN, `update public.job_roles set name = 'DevOps', description = 'Pipelines' where id = 'devops'`);
+    return q(ADMIN, `delete from public.job_roles where id = 'devops'`);
+  }), "affected:1");
+
+// deleting a skill
+await must("the database's refusal to delete a skill in use is read back in words, for real skills", async () => {
+  for (const id of ["javascript", "sql", "html_css"]) {
+    const e = await dbError(`delete from public.skills where id = '${id}'`);
+    const reason = e && skillRefusal({ code: e.code, message: e.message, details: e.detail });
+    if (!reason || reason.startsWith("other data")) return false;
+  }
+  return true;
+});
+await must("… and each of the five tables that keep a skill has its own reason", async () => {
+  const tablesWith = (table) => skillRefusal({ code: "23001", details: `Key (id)=(x) is still referenced from table "${table}".` });
+  const reasons = ["student_skills", "micro_project_skills", "challenges", "attempts", "evidence_items"].map(tablesWith);
+  return reasons.every((r) => r && !r.startsWith("other data")) && new Set(reasons).size === 5;
+});
+await must("… a table it doesn't know is named; a different error isn't taken for a refusal", async () =>
+  skillRefusal({ code: "23503", details: 'Key (id)=(x) is still referenced from table "badges".' }) === "other data (badges) still points at it" &&
+  skillRefusal({ code: "23001", message: 'update or delete on table "skills" violates foreign key constraint "x" on table "challenges"' }) === "challenges are written for it" &&
+  skillRefusal({ code: "42501", message: "permission denied" }) === null);
+await must("the delete warning counts what is in use, and the first table to refuse is the database's first", async () => {
+  const usage = { students: 14, projects: 1, challenges: 3, answers: 0, evidence: 2 };
+  return same(skillBlockers(usage), ["14 students hold it", "1 micro-project needs it", "3 challenges are written for it", "2 pieces of passport evidence point at it"]) &&
+    same(skillBlockers({ students: 0, projects: 0, challenges: 0, answers: 0, evidence: 0 }), []) &&
+    firstBlockingTable(usage) === "student_skills" && firstBlockingTable({ ...usage, students: 0, projects: 0 }) === "challenges";
+});
+await must("a skill on a roadmap is kept by the portal: the sentence names the roles", async () =>
+  roadmapRefusal([]) === null &&
+  roadmapRefusal(["Web Developer"]) === "This skill can\u2019t be deleted: it is on the Web Developer roadmap. Take it off that roadmap first, in Roles & weights." &&
+  roadmapRefusal(["Data Analyst", "QA Engineer", "Web Developer"]).includes("on the Data Analyst, QA Engineer and Web Developer roadmaps") &&
+  same(skillBlockers({ students: 0, projects: 0, challenges: 0, answers: 0, evidence: 0 }, ["Web Developer"]), ["it is on the Web Developer roadmap"]));
+await must("… because the database alone would take it off the roadmap and leave the role short of 100", () =>
+  rolledBack(async () => {
+    await q(ADMIN, `insert into public.skills (id, name) values ('rust', 'Rust')`);
+    await q(ADMIN, `update public.job_role_skills set weight = 22 where job_role_id = 'qa' and skill_id = 'testing'`);
+    await q(ADMIN, `insert into public.job_role_skills (job_role_id, skill_id, position, weight) values ('qa', 'rust', 6, 10)`);
+    const full = (await db.query(`select sum(weight)::int as total from public.job_role_skills where job_role_id = 'qa'`)).rows[0].total;
+    await q(ADMIN, `delete from public.skills where id = 'rust'`);
+    const r = await db.query(`select sum(weight)::int as total, count(*)::int as n from public.job_role_skills where job_role_id = 'qa'`);
+    return full === 100 && r.rows[0].total === 90 && r.rows[0].n === 5;
+  }));
+
+// deleting a role
+await must("a role a student aims at is kept by the portal: the database alone would empty the target", () =>
+  rolledBack(async () => {
+    await db.query(`update public.student_profiles set job_role_id = 'qa' where id = $1`, [HARIZ]);
+    const aiming = (await db.query(`select count(*)::int as n from public.student_profiles where job_role_id = 'qa'`)).rows[0].n;
+    await q(ADMIN, `delete from public.job_roles where id = 'qa'`);
+    const left = (await db.query(`select job_role_id from public.student_profiles where id = $1`, [HARIZ])).rows[0].job_role_id;
+    return aiming >= 1 && left === null;
+  }));
+await must("\u2026 so the refusal counts the students", async () =>
+  roleRefusal(0) === null && roleRefusal(-1) === null &&
+  roleRefusal(1) === "This role can\u2019t be deleted: 1 student aims at it, and they would be left without a roadmap. It can go once no student aims at it." &&
+  roleRefusal(2).includes("2 students aim at it"));
+await must("deleting a role takes its roadmap with it", () =>
+  rolledBack(async () => {
+    await q(ADMIN, `insert into public.job_roles (id, name) values ('devops', 'DevOps Engineer')`);
+    await q(ADMIN, `insert into public.job_role_skills (job_role_id, skill_id, position, weight) values ('devops', 'git', 1, 100)`);
+    await q(ADMIN, `delete from public.job_roles where id = 'devops'`);
+    return (await db.query(`select 1 from public.job_role_skills where job_role_id = 'devops'`)).rows.length === 0;
+  }));
+
+// a role's roadmap: the same steps as saveRoadmap (upsert the rows, then delete the rest)
+const upsertRoadmap = (role, rows) =>
+  `insert into public.job_role_skills (job_role_id, skill_id, position, weight) values ${rows.map(([skill, weight], i) => `('${role}', '${skill}', ${i + 1}, ${weight})`).join(", ")}
+   on conflict (job_role_id, skill_id) do update set position = excluded.position, weight = excluded.weight`;
+const dropOthers = (role, rows) => `delete from public.job_role_skills where job_role_id = '${role}' and skill_id not in (${rows.map(([skill]) => `'${skill}'`).join(",")})`;
+const roadmapOf = async (role) => (await db.query(`select skill_id, weight from public.job_role_skills where job_role_id = '${role}' order by position`)).rows.map((r) => [r.skill_id, r.weight]);
+await must("the admin saves a new roadmap: new skill in, an old one out, reordered, weights re-balanced", () =>
+  rolledBack(async () => {
+    const before = await roadmapOf("mobile"); // git 25, react_native 20, rest_api 35, testing 20
+    const kept = before.filter(([skill]) => skill !== "git");
+    const skills = [...kept.map(([skill]) => skill), "javascript"];
+    const weights = scaleTo100([...kept.map(([, weight]) => weight), 10]);
+    const edited = skills.map((skill, i) => [skill, weights[i]]).reverse();
+    await q(ADMIN, upsertRoadmap("mobile", edited));
+    await q(ADMIN, dropOthers("mobile", edited));
+    const after = await roadmapOf("mobile");
+    return same(after, edited) && checkWeights(after.map(([, w]) => w)).ok && after.length === 4 && after[0][0] === "javascript";
+  }));
+await expect("the roadmap has no skill twice", () => q(ADMIN, `insert into public.job_role_skills (job_role_id, skill_id, position, weight) values ('web', 'html_css', 9, 1)`), "refused:23505");
+await expect("a weight is 1 to 100: 0 is refused", () => q(ADMIN, `update public.job_role_skills set weight = 0 where job_role_id = 'web' and skill_id = 'php'`), "refused:23514");
+await expect("… and 101", () => q(ADMIN, `update public.job_role_skills set weight = 101 where job_role_id = 'web' and skill_id = 'php'`), "refused:23514");
+await expect("a roadmap can't hold a skill that isn't in the catalogue", () => q(ADMIN, `insert into public.job_role_skills (job_role_id, skill_id, position, weight) values ('web', 'cobol', 9, 1)`), "refused:23503");
+await expect("a student can't save a roadmap", () => q(HARIZ, upsertRoadmap("web", [["html_css", 25], ["react", 75]])), "refused:42501");
+await must("the weights are as seeded after all this: Web, Data, Mobile and QA each add up to 100", async () => {
+  const r = await db.query(`select job_role_id, sum(weight)::int as total from public.job_role_skills group by 1 order by 1`);
+  return same(r.rows.map((x) => [x.job_role_id, x.total]), [["data", 100], ["mobile", 100], ["qa", 100], ["web", 100]]);
+});
+
+// the weight check and the button that balances
+await must("checkWeights: 100 passes; short, over, empty and non-whole weights say what to do", async () => {
+  const c = (w) => checkWeights(w);
+  return c([25, 20, 15, 15, 17, 8]).ok && c([100]).ok &&
+    !c([50, 49]).ok && c([50, 49]).total === 99 && c([50, 49]).message === "The weights add up to 99: 1 short of 100." &&
+    !c([60, 41]).ok && c([60, 41]).message === "The weights add up to 101: 1 over 100." &&
+    !c([]).ok && c([]).message === "Add at least one skill to the roadmap." &&
+    !c([50, 0, 50]).ok && !c([50.5, 49.5]).ok && !c([NaN, 100]).ok && !c([101, -1]).ok;
+});
+await must("scaleTo100 keeps the proportions, always adds up to 100 and never gives a skill 0", async () => {
+  let seed = 7; // a small deterministic random, so a failure can be run again
+  const random = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let round = 0; round < 500; round++) {
+    const w = Array.from({ length: 1 + random(12) }, () => random(round % 3 === 0 ? 3 : 200)); // zeros and big numbers too
+    const out = scaleTo100(w);
+    if (out.length !== w.length || out.reduce((a, b) => a + b, 0) !== 100 || out.some((x) => !Number.isInteger(x) || x < 1)) return false;
+    // a bigger weight never ends up with less than a smaller one
+    for (let i = 0; i < w.length; i++) for (let j = 0; j < w.length; j++) if (w[i] > w[j] && out[i] < out[j]) return false;
+  }
+  return same(scaleTo100([1, 1, 1]), [34, 33, 33]) && same(scaleTo100([1, 3]), [25, 75]) && same(scaleTo100([0, 0]), [50, 50]) && same(scaleTo100([]), []) && same(scaleTo100([5]), [100]) && same(scaleTo100(Array(100).fill(1)), Array(100).fill(1));
+});
+
+// the role form
+await must("the role form follows the same rules as the skill form", async () =>
+  same(parseRoleForm({ id: " devops ", name: " DevOps ", description: "" }, true), { ok: true, role: { id: "devops", name: "DevOps", description: "" } }) &&
+  parseRoleForm({ id: "DevOps", name: "X", description: "" }, true).errors?.id &&
+  parseRoleForm({ id: "", name: "X", description: "" }, false).ok === true &&
+  parseRoleForm({ id: "ab", name: "", description: "" }, true).errors?.name &&
+  parseRoleForm({ id: "ab", name: "x".repeat(61), description: "" }, true).errors?.name &&
+  parseRoleForm({ id: "ab", name: "X", description: "d".repeat(301) }, true).errors?.description);
 
 console.log(failures ? `\n✗ ${failures} check(s) failed` : "\n✓ all checks passed");
 process.exit(failures ? 1 : 0);
