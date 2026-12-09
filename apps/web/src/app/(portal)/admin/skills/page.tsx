@@ -16,7 +16,7 @@ export default async function AdminSkillsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Skills"
-        description={`${skills.length} skills in the catalogue. One that students hold, a project needs or a challenge is written for can't be deleted: the database says so.`}
+        description={`${skills.length} skills in the catalogue. A skill on a roadmap, or one that students hold, a project needs or a challenge is written for, can't be deleted.`}
         actions={<SkillDialog />}
       />
       <SkillsTable skills={skills} />

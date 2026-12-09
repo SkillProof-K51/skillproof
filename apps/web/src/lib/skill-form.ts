@@ -33,8 +33,9 @@ export function parseSkillForm(values: SkillValues, isNew: boolean): { ok: true;
 export type SkillUsage = { students: number; projects: number; challenges: number; answers: number; evidence: number };
 
 // The five tables whose key to skills is "on delete restrict": the database refuses to delete a
-// skill any of them still points at. (Roadmaps, course maps and passport settings cascade, so a
-// skill on those can go and leaves them.) `reason` finishes "This skill can’t be deleted: …".
+// skill any of them still points at. (Course maps and passport settings cascade, so a skill on those
+// can go and leaves them; roadmaps cascade too, but the portal keeps a skill that is on one: below.)
+// `reason` finishes "This skill can’t be deleted: …".
 const BLOCKERS: { table: string; key: keyof SkillUsage; reason: string; count: (n: number) => string }[] = [
   { table: "student_skills", key: "students", reason: "students already hold it (it is part of their progress)", count: (n) => `${n} ${n === 1 ? "student holds" : "students hold"} it` },
   { table: "micro_project_skills", key: "projects", reason: "a micro-project needs it", count: (n) => `${n} ${n === 1 ? "micro-project needs" : "micro-projects need"} it` },
@@ -43,9 +44,29 @@ const BLOCKERS: { table: string; key: keyof SkillUsage; reason: string; count: (
   { table: "evidence_items", key: "evidence", reason: "students’ passports hold evidence for it", count: (n) => `${n} ${n === 1 ? "piece of passport evidence points" : "pieces of passport evidence point"} at it` },
 ];
 
-/** What will stop the delete, with counts, before anyone presses it: ["14 students hold it", …]. */
-export function skillBlockers(usage: SkillUsage): string[] {
-  return BLOCKERS.filter((b) => usage[b.key] > 0).map((b) => b.count(usage[b.key]));
+/** "A", "A and B", "A, B and C". */
+export function joinNames(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * Roadmaps are the portal's own rule, not the database's (job_role_skills cascades): a skill still
+ * on a roadmap stays until it is taken off, so no role is left with weights that don't add up to 100.
+ */
+const onRoadmaps = (roles: string[]) => `it is on the ${joinNames(roles)} ${roles.length === 1 ? "roadmap" : "roadmaps"}`;
+
+/**
+ * What will stop the delete, with counts, before anyone presses it: ["14 students hold it", …].
+ * `roadmaps` names the roles whose roadmap it is on.
+ */
+export function skillBlockers(usage: SkillUsage, roadmaps: string[] = []): string[] {
+  const blocked = BLOCKERS.filter((b) => usage[b.key] > 0).map((b) => b.count(usage[b.key]));
+  return roadmaps.length ? [...blocked, onRoadmaps(roadmaps)] : blocked;
+}
+
+/** The refusal for a skill still on a roadmap; null when it is on none. */
+export function roadmapRefusal(roadmaps: string[]): string | null {
+  return roadmaps.length ? `This skill can’t be deleted: ${onRoadmaps(roadmaps)}. Take it off ${roadmaps.length === 1 ? "that roadmap" : "those roadmaps"} first, in Roles & weights.` : null;
 }
 
 /** The table that would refuse first, in the database's own order of asking; null when none would. */

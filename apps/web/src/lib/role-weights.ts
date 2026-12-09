@@ -43,11 +43,14 @@ export function scaleTo100(weights: number[]): number[] {
   const byFraction = exact.map((x, i) => ({ i, rest: x - Math.floor(x) })).sort((a, b) => b.rest - a.rest || a.i - b.i);
   const missing = WEIGHT_TOTAL - scaled.reduce((a, b) => a + b, 0);
   for (let k = 0; k < missing; k++) scaled[byFraction[k % n].i] += 1;
-  // a skill never counts for 0: lend it one point from the biggest
+  // a skill never counts for 0: lend it one point from the biggest (of those level at the top, the
+  // one with the smallest weight, so a heavier skill never ends up with less than a lighter one)
   for (let i = 0; i < n; i++) {
     if (scaled[i] >= 1) continue;
     scaled[i] = 1;
-    scaled[scaled.indexOf(Math.max(...scaled))] -= 1;
+    const top = Math.max(...scaled);
+    const donors = scaled.flatMap((points, k) => (points === top ? [k] : []));
+    scaled[donors.sort((a, b) => positive[a] - positive[b] || a - b)[0]] -= 1;
   }
   return scaled;
 }

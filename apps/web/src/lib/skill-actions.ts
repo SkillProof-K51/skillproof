@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireAccount } from "./account";
 import { demoSkills } from "./demo/catalogue";
-import { firstBlockingTable, parseSkillForm, refusalMessage, skillRefusal, SKILL_ID_PATTERN, type SkillErrors } from "./skill-form";
+import { firstBlockingTable, parseSkillForm, refusalMessage, roadmapRefusal, skillRefusal, SKILL_ID_PATTERN, type SkillErrors } from "./skill-form";
 import { createClient } from "./supabase/server";
 import { isTestMode } from "./testMode";
 
@@ -42,21 +42,31 @@ export async function saveSkill(isNew: boolean, values: { id: string; name: stri
 /**
  * Deletes a skill. One a student holds, a project needs, a challenge is written for, or an answer
  * or passport points at is refused by the database; the refusal is shown in plain words (rule 11).
- * A skill that is only on roadmaps and course maps goes, and leaves them.
+ * A skill still on a roadmap is kept by the portal until it is taken off (so no role is left with
+ * weights that don't add up to 100); one that is only on course maps goes, and leaves them.
  */
 export async function deleteSkill(id: string): Promise<SkillActionResult> {
   await requireAccount(["admin"]);
   if (!SKILL_ID_PATTERN.test(text(id))) return { ok: false, message: "That isn’t a skill id. Refresh the page." };
   if (isTestMode) {
-    // no database to ask, so refuse the way it would, from the demo's counts
+    // no database to ask, so answer from the demo's counts, the way the real run would
     const demo = demoSkills.find((s) => s.id === id);
+    const onRoadmap = roadmapRefusal(demo?.roles.map((r) => r.name) ?? []);
+    if (onRoadmap) return { ok: false, message: `Test mode: ${onRoadmap}` };
     const table = demo ? firstBlockingTable(demo.usage) : null;
     if (!table) return { ok: true, message: "Test mode: nothing was deleted." };
     const reason = skillRefusal({ code: "23001", details: `Key (id)=(${id}) is referenced from table "${table}".` }) ?? "";
     return { ok: false, message: `Test mode: the database would say no. ${refusalMessage(reason)}` };
   }
 
-  const { data, error } = await (await createClient()).from("skills").delete().eq("id", id).select("id");
+  const db = await createClient();
+  const onRoadmaps = await db.from("job_role_skills").select("job_roles(name)").eq("skill_id", id);
+  if (onRoadmaps.error) return { ok: false, message: `Couldn’t check the roadmaps: ${onRoadmaps.error.message}` };
+  const roadmapNames = ((onRoadmaps.data ?? []) as unknown as { job_roles: { name: string } | null }[]).flatMap((r) => (r.job_roles ? [r.job_roles.name] : [])).sort();
+  const onRoadmap = roadmapRefusal(roadmapNames);
+  if (onRoadmap) return { ok: false, message: onRoadmap };
+
+  const { data, error } = await db.from("skills").delete().eq("id", id).select("id");
   if (error) {
     const reason = skillRefusal(error);
     return { ok: false, message: reason ? refusalMessage(reason) : `Couldn’t delete it: ${error.message}` };
@@ -64,5 +74,5 @@ export async function deleteSkill(id: string): Promise<SkillActionResult> {
   if (!data?.length) return { ok: false, message: "It was already gone. Refresh the page." };
   revalidatePath("/admin/skills");
   revalidatePath("/admin/roles");
-  return { ok: true, message: "Deleted. It is gone from every roadmap and course map too." };
+  return { ok: true, message: "Deleted. It is gone from the course maps too." };
 }

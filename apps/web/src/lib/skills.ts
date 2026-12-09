@@ -15,7 +15,7 @@ export type SkillRow = {
   description: string;
   /** What the database would refuse to delete it for (the five restrict tables). */
   usage: SkillUsage;
-  /** Roadmaps it is on. Deleting the skill takes it off them (they cascade). */
+  /** Roadmaps it is on, by role name. The portal keeps a skill on a roadmap until it is taken off. */
   roles: SkillRoleUse[];
   /** Course maps it is on; they cascade too. */
   courses: number;
@@ -55,7 +55,7 @@ export async function getSkills(): Promise<SkillRow[]> {
     name: r.name,
     description: r.description,
     usage: { students: count(r.student_skills), projects: count(r.micro_project_skills), challenges: count(r.challenges), answers: count(r.attempts), evidence: count(r.evidence_items) },
-    roles: r.job_role_skills.flatMap((j) => (j.job_roles ? [{ id: j.job_roles.id, name: j.job_roles.name, weight: j.weight }] : [])),
+    roles: r.job_role_skills.flatMap((j) => (j.job_roles ? [{ id: j.job_roles.id, name: j.job_roles.name, weight: j.weight }] : [])).sort((a, b) => a.name.localeCompare(b.name)),
     courses: count(r.course_skills),
   }));
 }

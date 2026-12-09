@@ -7,6 +7,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { WEIGHT_TOTAL } from "@/lib/role-weights";
 import type { RoleSummary } from "@/lib/roles";
 
+import { DeleteRoleDialog } from "./DeleteRoleDialog";
+import { RoleDialog } from "./RoleDialog";
+
 /** Every role with its weight total: one that doesn't add up to 100 says so here. */
 export function RolesTable({ roles }: { roles: RoleSummary[] }) {
   return (
@@ -34,13 +37,17 @@ export function RolesTable({ roles }: { roles: RoleSummary[] }) {
               </TableCell>
               <TableCell className="text-right tabular-nums">{r.skills}</TableCell>
               <TableCell>
-                {r.total === WEIGHT_TOTAL ? <Badge variant="success">Add up to {WEIGHT_TOTAL}</Badge> : <Badge variant="warning">Add up to {r.total}</Badge>}
+                {r.skills === 0 ? <Badge variant="warning">No roadmap yet</Badge> : r.total === WEIGHT_TOTAL ? <Badge variant="success">Total {WEIGHT_TOTAL}</Badge> : <Badge variant="warning">Total {r.total}</Badge>}
               </TableCell>
               <TableCell className="text-right tabular-nums">{r.students}</TableCell>
-              <TableCell className="text-right">
-                <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/admin/roles/${r.id}`} />}>
-                  Edit roadmap
-                </Button>
+              <TableCell>
+                <div className="flex justify-end gap-1">
+                  <Button variant="outline" size="sm" nativeButton={false} render={<Link href={`/admin/roles/${r.id}`} />}>
+                    Edit roadmap
+                  </Button>
+                  <RoleDialog role={{ id: r.id, name: r.name, description: r.description }} />
+                  <DeleteRoleDialog role={r} />
+                </div>
               </TableCell>
             </TableRow>
           ))}

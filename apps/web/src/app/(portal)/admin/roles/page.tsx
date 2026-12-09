@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { RolesTable } from "@/components/roles/RolesTable";
 import { PageHeader } from "@/components/portal/PageHeader";
+import { RoleDialog } from "@/components/roles/RoleDialog";
 import { requireAccount } from "@/lib/account";
 import { getRoles } from "@/lib/roles";
 
@@ -15,7 +16,8 @@ export default async function AdminRolesPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Roles & weights"
-        description="Open a role to change its skills, their order and their weights. A role's weights must add up to 100: the roadmap can't be saved until they do."
+        description="Add a role, or open one to change its skills, their order and their weights. A role's weights must add up to 100: the roadmap can't be saved until they do."
+        actions={<RoleDialog />}
       />
       <RolesTable roles={roles} />
     </div>
