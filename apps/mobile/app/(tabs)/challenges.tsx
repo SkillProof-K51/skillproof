@@ -19,9 +19,10 @@ import {
   SectionHeader,
   SegmentedControl,
   SkillLogo,
+  StatusBadge,
   Text,
 } from "../../components/ui";
-import { getChallengesData, toPractisedLabel, type ChallengeKind } from "../../lib/challenges";
+import { getChallengesData, skillRowLabel, type ChallengeKind } from "../../lib/challenges";
 import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
 
 const LOGO = 24; // skill logo in the progress rows
@@ -36,8 +37,8 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 
 /**
- * Challenges (Module 3 home, reference screen): today's challenge (the one strong CTA), the skills
- * on their way to Practised, then every other challenge, filtered by kind.
+ * Challenges (Module 3 home, reference screen): today's challenge (the one strong CTA), the student's
+ * skills (still to go first, finished ones with their badge), then every other challenge, filtered by kind.
  */
 export default function ChallengesScreen() {
   const router = useRouter();
@@ -47,7 +48,7 @@ export default function ChallengesScreen() {
 
   if (data === undefined) return <LoadingScreen title="Challenges" error={error} onRetry={reload} />;
   if (!data) return <ModulePlaceholder title="Challenges" module="Module 3" owner="Azim" pose="laptop" />;
-  const { passesToPractise, today, inProgress, challenges } = data;
+  const { passesToPractise, today, skills, challenges } = data;
   const shown = filter === "all" ? challenges : challenges.filter((c) => c.kind === filter);
 
   // a challenge opens on its own page (Start is there); today's, once done, opens its result
@@ -73,18 +74,18 @@ export default function ChallengesScreen() {
           </>
         ) : null}
 
-        {inProgress.length ? (
+        {skills.length ? (
           <>
-            <SectionHeader title="On the way to Practised" />
+            <SectionHeader title="Your skills" />
             <Card style={styles.list}>
-              {inProgress.map((s, i) => (
+              {skills.map((s, i) => (
                 <Fragment key={s.skill}>
                   {i ? <Divider inset={LOGO_INSET} /> : null}
                   <ListRow
                     title={s.skill}
-                    subtitle={toPractisedLabel(s)}
+                    subtitle={skillRowLabel(s)}
                     leading={<SkillLogo skill={s.skill} size={LOGO} />}
-                    trailing={<ProgressDots done={s.passed} of={s.of} />}
+                    trailing={s.status === "not_yet" ? <ProgressDots done={s.passed} of={s.of} /> : <StatusBadge status={s.status} />}
                   />
                 </Fragment>
               ))}

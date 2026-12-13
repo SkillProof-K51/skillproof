@@ -17,10 +17,16 @@ export const demoToday: TodaysChallenge = {
 export const demoChallenges: ChallengesData = {
   passesToPractise: 3,
   today: demoToday,
-  inProgress: [
-    { skill: "Node.js", passed: 2, of: 3 },
-    { skill: "SQL", passed: 1, of: 3 },
-    { skill: "Testing", passed: 0, of: 3 },
+  // the passport's skills (lib/demo/passport.ts) stay on the list once finished
+  skills: [
+    { skill: "Node.js", passed: 2, of: 3, status: "not_yet" },
+    { skill: "SQL", passed: 1, of: 3, status: "not_yet" },
+    { skill: "Testing", passed: 0, of: 3, status: "not_yet" },
+    { skill: "Git", passed: 3, of: 3, status: "verified" },
+    { skill: "HTML and CSS", passed: 3, of: 3, status: "verified" },
+    { skill: "JavaScript", passed: 3, of: 3, status: "verified" },
+    { skill: "React", passed: 3, of: 3, status: "practised" },
+    { skill: "TypeScript", passed: 3, of: 3, status: "practised" },
   ],
   challenges: [
     { id: "sql-no-orders", title: "Find customers with no orders", skill: "SQL", kind: "sql_live", minutes: 5, best: { score: 55, passed: false } },
@@ -193,7 +199,7 @@ const PAGES: Record<string, Pick<ChallengeDetail, "task" | "preview">> = {
 };
 
 const progressOf = (skill: string): SkillProgress =>
-  demoChallenges.inProgress.find((s) => s.skill === skill) ?? { skill, passed: 0, of: demoChallenges.passesToPractise };
+  demoChallenges.skills.find((s) => s.skill === skill) ?? { skill, passed: 0, of: demoChallenges.passesToPractise };
 
 // today's challenge is a Fix the bug, not tried yet
 const todayAsChallenge: Challenge = { id: demoToday.id, title: demoToday.title, skill: demoToday.skill, kind: "fix_bug", minutes: demoToday.minutes };

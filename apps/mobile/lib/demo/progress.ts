@@ -5,7 +5,7 @@ import { demoPassport } from "./passport";
 
 // Aina's week (TEST MODE). The roadmap is the passport's, so Home, the passport and this screen
 // agree: 3 Verified, 2 Practised, Node.js 2 of 3 on the way. Readiness ends at Home's 72%.
-const onTheWay = (skill: string) => demoChallenges.inProgress.find((s) => s.skill === skill);
+const onTheWay = (skill: string) => demoChallenges.skills.find((s) => s.skill === skill && s.status === "not_yet");
 
 export const demoProgress: ProgressData = {
   week: "19–25 Oct",
