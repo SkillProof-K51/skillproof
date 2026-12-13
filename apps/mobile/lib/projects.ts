@@ -1,4 +1,5 @@
 import { demoAppliedProjectCard, demoCompletedProjectCard, demoProjects, type Project } from "./demo/projects";
+import { fit, type SkillStatus } from "./fitEngine";
 import { supabase } from "./supabase";
 import { isTestMode } from "./testMode";
 
@@ -40,30 +41,35 @@ type ProjectRow = {
   micro_project_skills: { skill_id: string; skills: { name: string } | null }[];
 };
 
-async function loadProjectRows(projectId?: string) {
+async function loadProjectRows({ ids, includeClosed = false }: { ids?: readonly string[]; includeClosed?: boolean } = {}) {
   const db = supabase();
   const me = await studentId();
+  const query = db.from("micro_projects")
+    .select("id, title, summary, description, places, duration_weeks, deliverables, rubric, micro_project_skills(skill_id, skills(name))")
+    .order("created_at", { ascending: false });
+  if (!includeClosed) query.eq("status", "open");
+  if (ids) query.in("id", ids);
   const [projects, states] = await Promise.all([
-    db.from("micro_projects")
-      .select("id, title, summary, description, places, duration_weeks, deliverables, rubric, micro_project_skills(skill_id, skills(name))")
-      .eq(projectId ? "id" : "status", projectId ?? "open")
-      .order("created_at", { ascending: false })
-      .overrideTypes<ProjectRow[], { merge: false }>(),
-    db.from("student_skills").select("skill_id, status").eq("student_id", me),
+    query.overrideTypes<ProjectRow[], { merge: false }>(),
+    db.from("student_skills").select("skill_id, status").eq("student_id", me)
+      .overrideTypes<{ skill_id: string; status: SkillStatus }[], { merge: false }>(),
   ]);
   failed("load open projects", projects.error);
   failed("load your skill statuses", states.error);
   const statusBySkill = new Map((states.data ?? []).map((row) => [row.skill_id, row.status]));
   return (projects.data ?? []).map((row): Project => {
-    const requiredSkills = (row.micro_project_skills ?? []).flatMap((item) => item.skills
-      ? [{ id: item.skill_id, name: item.skills.name, status: (statusBySkill.get(item.skill_id) ?? "not_yet") as "not_yet" | "practised" | "verified" }]
-      : []);
+    const requiredSkills = (row.micro_project_skills ?? []).map(({ skill_id, skills }) => ({
+      id: skill_id,
+      name: skills?.name ?? skill_id,
+      status: statusBySkill.get(skill_id) ?? ("not_yet" as const),
+    }));
     const skillNames = requiredSkills.map((skill) => skill.name);
     const lockedBy = requiredSkills.find((skill) => skill.status === "not_yet")?.name;
     return {
       id: row.id,
       title: row.title,
       summary: row.summary,
+      fitPercent: fit(requiredSkills.map(({ id }) => id), statusBySkill),
       description: row.description,
       duration: `${row.duration_weeks} ${row.duration_weeks === 1 ? "week" : "weeks"}`,
       skillsLabel: skillNames.length ? `Skills: ${skillNames.join(" · ")}` : "No required skills listed",
@@ -72,13 +78,20 @@ async function loadProjectRows(projectId?: string) {
       deliverables: row.deliverables,
       rubric: row.rubric,
     };
-  });
+  }).sort((a, b) => b.fitPercent - a.fitPercent);
+}
+
+/** Open projects, optionally restricted to IDs in the student's saved list. */
+export async function loadProjectMatches(ids?: readonly string[]): Promise<Project[]> {
+  if (ids?.length === 0) return [];
+  if (isTestMode) return demoProjects.filter(({ id }) => !ids || ids.includes(id)).sort((a, b) => b.fitPercent - a.fitPercent);
+  return loadProjectRows({ ids });
 }
 
 /** Open projects plus this student's real applications. */
 export async function getProjectBoardData(): Promise<ProjectBoardData> {
-  if (isTestMode) return { projects: demoProjects, applications: [] };
-  const [projects, me] = await Promise.all([loadProjectRows(), studentId()]);
+  if (isTestMode) return { projects: await loadProjectMatches(), applications: [] };
+  const [projects, me] = await Promise.all([loadProjectMatches(), studentId()]);
   const { data, error } = await supabase().from("applications")
     .select("id, project_id, status, created_at, micro_projects(title, summary)")
     .eq("owner_id", me)
@@ -115,14 +128,14 @@ async function withProjectContact(projectId: string, project: Project | null): P
 /** One open project for its detail route, or null when it is unavailable. */
 export async function getProject(projectId: string): Promise<Project | null> {
   if (isTestMode) return demoProjects.find((project) => project.id === projectId) ?? null;
-  const project = (await loadProjectRows()).find((item) => item.id === projectId) ?? null;
+  const project = (await loadProjectMatches([projectId]))[0] ?? null;
   return withProjectContact(projectId, project);
 }
 
 /** Project details tied to the student's own application, including a project that has since closed. */
 export async function getProjectForApplication(projectId: string): Promise<Project | null> {
   if (isTestMode) return demoProjects.find((project) => project.id === projectId) ?? null;
-  const project = (await loadProjectRows(projectId)).find((item) => item.id === projectId) ?? null;
+  const project = (await loadProjectRows({ ids: [projectId], includeClosed: true }))[0] ?? null;
   return withProjectContact(projectId, project);
 }
 

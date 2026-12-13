@@ -30,7 +30,7 @@ export const AIMS: Aim[] = [
   { id: "first_job", label: "My first job", description: "After I graduate" },
   { id: "freelance", label: "Freelance projects", description: "Real work while I study" },
 ];
-const YEARS = [1, 2, 3, 4];
+export const YEARS = [1, 2, 3, 4];
 
 /** The warm-up before sign-up: a few lines of code with one bug; the student taps the line. */
 export type WarmUp = {
@@ -47,7 +47,7 @@ export async function getOnboardingOptions(): Promise<OnboardingOptions> {
   return { roles, aims: AIMS, programmes, years: YEARS };
 }
 
-async function getProgrammes(): Promise<OnboardingOptions["programmes"]> {
+export async function getProgrammes(): Promise<OnboardingOptions["programmes"]> {
   if (isTestMode) return demoProgrammes;
   const { data, error } = await supabase().from("programmes").select("id, name").order("name");
   if (error) throw new Error("Couldn’t load the programmes. Check your connection and try again.");

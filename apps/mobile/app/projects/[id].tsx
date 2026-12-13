@@ -1,22 +1,30 @@
 import { colors, gap, layout, space } from "@skillproof/tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Fragment, useCallback } from "react";
+import { Fragment, useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { SavedMatchButton } from "../../components/profile/SavedMatchButton";
+import { WhyFitSheet } from "../../components/projects/WhyFitSheet";
 import { Button, Card, Chip, Divider, EmptyState, Hero, Icon, ListRow, Screen, SkillLogo, StatusBadge, Text, TopBar } from "../../components/ui";
 import { getProject } from "../../lib/projects";
 import { useLoad } from "../../lib/useLoad";
 
 const DIVIDER_INSET = space.xl;
 const PROJECT_ICON_SIZE = space.xl * 3;
+const BRIEFCASE_SIZE = 28;
+const CHEVRON_SIZE = 20;
 
 /** M4 project detail: fit, skills, mentor, deliverables and rubric, with Apply pinned below. */
 export default function ProjectDetailScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const [showFit, setShowFit] = useState(false);
+  const { id, returnTo } = useLocalSearchParams<{ id: string; returnTo?: string }>();
   const loadProject = useCallback(() => id ? getProject(id) : Promise.resolve(null), [id]);
   const { data: project, error, reload } = useLoad(loadProject);
-  const back = () => router.dismissTo("/(tabs)/projects");
+  const back = () => {
+    if (returnTo === "profile") router.dismissTo("/profile");
+    else router.dismissTo(returnTo === "home" ? "/" : "/(tabs)/projects");
+  };
 
   if (error) return <Screen aboveTabBar={false}><Hero><TopBar title="Project" onBack={back} /></Hero><View style={styles.content}><Card><EmptyState title="Couldn’t load this project" body={error} action={{ label: "Try again", onPress: reload }} /></Card></View></Screen>;
   if (project === undefined) return <Screen aboveTabBar={false}><Hero><TopBar title="Project" onBack={back} /></Hero><View style={styles.content}><Card><Text variant="small" color="secondary">Loading project…</Text></Card></View></Screen>;
@@ -31,6 +39,7 @@ export default function ProjectDetailScreen() {
       aboveTabBar={false}
       tint={colors.status.practised.bg}
       footer={<View style={styles.footer}>
+        <SavedMatchButton key={project.id} projectId={project.id} />
         {locked ? <Text variant="small" color="secondary" align="center">Practise {project.requiredSkills.filter((skill) => skill.status === "not_yet").map((skill) => skill.name).join(", ")} to unlock Apply.</Text> : null}
         <Button label={locked ? "Practise required skills" : "Apply with my passport"} disabled={locked} block onPress={locked ? practise : apply} />
       </View>}
@@ -40,7 +49,7 @@ export default function ProjectDetailScreen() {
       </Hero>
       <View style={styles.content}>
         <Card style={styles.projectCard}>
-          <View style={styles.projectIcon}><Icon name="briefcase" size={28} color={colors.accent.brand} /></View>
+          <View style={styles.projectIcon}><Icon name="briefcase" size={BRIEFCASE_SIZE} color={colors.accent.brand} /></View>
           <Text variant="heading">{project.title}</Text>
           <Text variant="body" color="secondary">{project.summary}</Text>
           <View style={styles.meta}>
@@ -49,14 +58,18 @@ export default function ProjectDetailScreen() {
           </View>
         </Card>
 
-        {project.fitPercent !== undefined ? <Card style={styles.card}>
+        <Card
+          style={styles.card}
+          onPress={() => setShowFit(true)}
+          accessibilityLabel={`Project fit ${project.fitPercent}%. See why it fits.`}
+        >
           <View style={styles.row}>
-            <Text variant="subheading" style={styles.flex}>Why it fits you</Text>
+            <Text variant="subheading" style={styles.flex}>Project fit</Text>
             <Chip label={`Fit ${project.fitPercent}%`} tone="verified" />
+            <Icon name="chevron-right" size={CHEVRON_SIZE} color={colors.icon.default} />
           </View>
-          <Text variant="small" color="secondary">It checks the skills you&apos;re strongest in on your roadmap, and it&apos;s short enough for a semester.</Text>
-          <Text variant="caption" color="secondary">Fit comes from your skills and your target role.</Text>
-        </Card> : null}
+        </Card>
+        <WhyFitSheet project={project} visible={showFit} onClose={() => setShowFit(false)} />
 
         <Card style={styles.card}>
           <Text variant="label" color="secondary">Skills it verifies</Text>
@@ -81,7 +94,7 @@ export default function ProjectDetailScreen() {
 
         <Card style={styles.card}>
           <Text variant="label" color="secondary">What you hand in</Text>
-          {project.deliverables.map((item, index) => <Text key={item} variant="small">✓  {item}</Text>)}
+          {project.deliverables.map((item) => <Text key={item} variant="small">✓  {item}</Text>)}
         </Card>
 
         <Card style={styles.card}>
