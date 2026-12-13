@@ -34,7 +34,7 @@ The portal (`apps/web`) is where companies, mentors, university coordinators and
 | `/reports/practice` | admin, coordinator | practice report: per skill, and per student × skill (attempts, pass rate, average score, days to Practised) | Module 3 · Azim |
 | `/reports/skill-shortage` | admin, coordinator | skill shortage report: each role's job-ad demand against students who are Verified, biggest gaps first | Module 5 · Azim |
 | `/p/[slug]` | anyone, signed in or not | a student's public Skill Passport (only while public, only the skills they show; not indexed) | Module 5 · Azim |
-| `/admin/programmes` | admin | **placeholder**: the faculty's real list | shared core |
+| `/admin/programmes` | admin | the faculty's programmes, the list students pick from at sign-up: add, rename, delete (kept while a student is on it) | shared core |
 | `/kit` | anyone (dev) | every component, live | — |
 
 ## 3. Database
@@ -60,4 +60,4 @@ The portal (`apps/web`) is where companies, mentors, university coordinators and
 
 ## 6. Not yet
 
-The module pages above (their owners) · putting the portal online (Vercel, before Progress III) · dark mode · an admin page to promote a coordinator (SQL editor until then) · editing programmes.
+The module pages above (their owners) · putting the portal online (Vercel, once every module is complete; it runs locally until then) · dark mode · an admin page to promote a coordinator (SQL editor until then).

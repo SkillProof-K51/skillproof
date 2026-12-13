@@ -17,7 +17,12 @@ const DEMO_AIM_KEY = "skillproof:demo:profile-aim";
 
 type StudyDetails = { programmeId: string | null; year: number | null };
 const DEMO_STUDY_KEY = "skillproof:demo:profile-study";
-const DEMO_STUDY: StudyDetails = { programmeId: "software", year: 2 };
+const DEMO_STUDY: StudyDetails = { programmeId: "bits", year: 2 };
+const LEGACY_DEMO_PROGRAMMES: Partial<Record<string, string>> = {
+  software: "bits",
+  networking: "bitc",
+  media: "bitm",
+};
 
 export type ProfileData = {
   student: {
@@ -53,12 +58,14 @@ export async function getProfileData(): Promise<ProfileData | null> {
       AsyncStorage.getItem(DEMO_AIM_KEY),
     ]);
     const study: StudyDetails = storedStudy ? JSON.parse(storedStudy) : DEMO_STUDY;
+    const programmeId = study.programmeId && (LEGACY_DEMO_PROGRAMMES[study.programmeId] ?? study.programmeId);
+    const programme = programmes.find(({ id }) => id === programmeId);
     return {
       student: {
         name: demoPassport.student.name,
         email: "aina@example.com",
-        programmeId: study.programmeId,
-        programme: programmes.find(({ id }) => id === study.programmeId)?.label ?? "Not set",
+        programmeId: programme?.id ?? null,
+        programme: programme?.label ?? "Not set",
         year: study.year,
         aim: PROFILE_AIM_OPTIONS.find(({ value }) => value === storedAim)?.value ?? "internship",
       },
