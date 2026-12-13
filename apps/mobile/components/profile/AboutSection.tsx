@@ -17,15 +17,16 @@ import {
 
 type Props = {
   student: ProfileData["student"];
-  aim: StudentAim;
+  aim: StudentAim | null;
   onAimChange: (nextAim: StudentAim) => void;
+  onEditProgramme: () => void;
 };
 
-export function AboutSection({ student, aim, onAimChange }: Props) {
+export function AboutSection({ student, aim, onAimChange, onEditProgramme }: Props) {
   const [editingAim, setEditingAim] = useState(false);
   const aimLabel =
     PROFILE_AIM_OPTIONS.find((option) => option.value === aim)?.label ??
-    "An internship";
+    "Not set";
 
   return (
     <>
@@ -36,6 +37,7 @@ export function AboutSection({ student, aim, onAimChange }: Props) {
           title="Programme"
           subtitle={`${student.programme} · Year ${student.year ?? "Not set"}`}
           leading={<IconBadge icon="graduation" tone="grey" />}
+          onPress={onEditProgramme}
         />
 
         <Divider />
@@ -51,10 +53,10 @@ export function AboutSection({ student, aim, onAimChange }: Props) {
         {editingAim && (
           <SegmentedControl
             options={PROFILE_AIM_OPTIONS}
-            value={aim}
+            value={aim ?? ""}
             accessibilityLabel="Career aim"
             onChange={(nextAim) => {
-              onAimChange(nextAim);
+              if (nextAim) onAimChange(nextAim);
               setEditingAim(false);
             }}
           />

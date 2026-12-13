@@ -1,6 +1,4 @@
 import type { ChallengeKind } from "./challenges";
-import { demoProgress } from "./demo/progress";
-import { isTestMode } from "./testMode";
 
 /** What the Progress screen shows (opened from Home's progress card, "See all"). */
 export type ProgressData = {
@@ -13,14 +11,6 @@ export type ProgressData = {
   /** Every skill on the roadmap, in order: its status and what proves it. */
   roadmap: { skill: string; status: "not_yet" | "practised" | "verified"; detail: string }[];
 };
-
-/**
- * Returns the week's progress, or null when there is nothing to show yet.
- * TODO (Modules 2 + 3, weeks 7–11): the practice report from attempts, readiness from the fit engine.
- */
-export function getProgressData(): ProgressData | null {
-  return isTestMode ? demoProgress : null;
-}
 
 /** Challenges done this week, all kinds together. */
 export function practiceTotal(practice: ProgressData["practice"]): number {

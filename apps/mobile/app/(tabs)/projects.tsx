@@ -10,7 +10,7 @@ import { useLoad, useRefreshOnFocus } from "../../lib/useLoad";
 
 const applicationStatusLabels: Record<ProjectListApplication["status"], string> = { applied: "Applied", accepted: "Accepted", rejected: "Not accepted", withdrawn: "Withdrawn", completed: "Completed" };
 
-/** Module 4's TEST MODE project list, with filters for matches, applications and completed work. */
+/** Project matches, applications and completed work. */
 export default function ProjectsScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState<"for-you" | "applied" | "done">("for-you");
@@ -44,6 +44,7 @@ export default function ProjectsScreen() {
         />
         {filter === "for-you" ? (
           <>
+            {board.projects.length === 0 && <Card><Text color="secondary">No open projects yet.</Text></Card>}
             {openProjects.map((project, index) => (
               <ProjectCard key={project.id} project={project} eyebrow={project.fitPercent === undefined ? "Open project" : index === 0 ? "Best match" : "Good fit"} onView={() => openProject(project.id)} onPractise={practise} />
             ))}
@@ -51,7 +52,10 @@ export default function ProjectsScreen() {
               <>
                 <Text variant="sectionLabel" color="secondary">Locked</Text>
                 {lockedProjects.map((project) => (
-                  <ProjectCard key={project.id} project={project} eyebrow="Locked" onView={() => openProject(project.id)} onPractise={practise} />
+                  <View key={project.id}>
+                    <ProjectCard project={project} eyebrow="Locked" onView={() => openProject(project.id)} onPractise={practise} />
+                    <Button label="View project" variant="text" onPress={() => openProject(project.id)} />
+                  </View>
                 ))}
               </>
             ) : null}
