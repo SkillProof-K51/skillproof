@@ -465,8 +465,8 @@ await expect("the company adds the brief's required skill", () =>
   q(CO, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'git')`, [COMPANY_PROJECT]), "affected:1");
 await expect("the company publishes its draft brief", () =>
   q(CO, `update public.micro_projects set status = 'open' where id = $1`, [COMPANY_PROJECT]), "affected:1");
-await expect("once open, the company can't change the brief any more", () =>
-  q(CO, `update public.micro_projects set status = 'closed' where id = $1`, [COMPANY_PROJECT]), "affected:0");
+await expect("a company closes a published brief to new applications", () =>
+  q(CO, `update public.micro_projects set status = 'closed' where id = $1`, [COMPANY_PROJECT]), "affected:1");
 await db.exec("rollback");
 await expect("a company cannot write a brief for another company's mentor", () =>
   q(CO, `insert into public.micro_projects (owner_id, title, summary, status) values ($1, 'Not our mentor', 'Another company''s mentor', 'draft')`, [MENTOR2]), "refused:42501");

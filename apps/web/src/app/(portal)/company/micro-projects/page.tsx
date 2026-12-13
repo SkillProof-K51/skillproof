@@ -27,7 +27,7 @@ export default async function CompanyMicroProjectsPage() {
       />
       <section className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">Students can apply only once every skill a project checks is Practised — so every applicant has passed 3 challenges in each.</p>
-        <MicroProjectsTable projects={projects} mentors={mentors} showMentor />
+        <MicroProjectsTable projects={projects} mentors={mentors} showMentor manageCompany />
       </section>
     </div>
   );

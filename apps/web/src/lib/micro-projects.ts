@@ -136,7 +136,7 @@ async function getProjects(ownerIds: string[]): Promise<MicroProject[]> {
   }));
 }
 
-/** Projects created by the company's mentors; the company can inspect, but not edit, them. */
+/** Briefs assigned to the company's mentors; RLS scopes results to this company. */
 export async function getCompanyMicroProjects(mentorIds: string[]): Promise<MicroProject[]> {
   return getProjects(mentorIds);
 }

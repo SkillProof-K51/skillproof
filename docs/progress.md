@@ -76,8 +76,8 @@ Update this when you finish a step. Newest at the top of each list.
 - 2026-10-16 — Repo scaffolded: pnpm workspace, `apps/web` (Next.js 16), `apps/mobile` (Expo SDK 58), AGENTS.md, CI, PR template, warm-up migration.
 
 ## Next
-- Fiona (M4): `saveMicroProject` and `setMicroProjectStatus` (mentor-side create/open) have no screen now that the spec says the company writes the brief (14 Dec) — keep them for a later mentor edit screen or remove them.
-- Fiona (M4, company form, seen while publishing on live 14 Dec): the Mentor and Length selects show the raw value (a UUID, "1") instead of the label; the preview says "about 1 weeks"; after Publish the form once stayed on screen (`router.refresh()` right after `router.push()`), so a second click would make a duplicate.
+- Fiona (M4): company-side draft editing/deletion and closing published briefs are implemented in PR #46 follow-up; migration `20261213175359_m4_company_project_management.sql` still needs db-check review, and the UI and real-data actions need review before merge. Mentor-side project create/status/delete actions were removed to match the company-authored brief workflow.
+- Fiona (M4, company form, seen while publishing on live 14 Dec): the Mentor and Length selects show the raw value (a UUID, "1") instead of the label; the preview says "about 1 weeks". The post-save navigation now returns before refreshing the old form; verify in the browser.
 *Rewritten 2 Dec (week 10). Modules finish by Sun 13 Dec (week 11); each owner's tasks are in their issue.*
 - [ ] Azim: first real Gemini calls on the live app: answer one Explain it challenge, and Suggest a variant in the portal (`docs/m3-challenges.md`).
 - [ ] Iskandar (#23): PR A is built (course-map tables, and the portal's Skills and Roles & weights pages): open or update the PR, then Azim runs the migration + `seed.sql`. **PR B, Fri 11 Dec**: Course maps page + curriculum gap report. Also check the 3 Web ads added with AI in #21.
