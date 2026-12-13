@@ -19,13 +19,13 @@ export default async function ReportsSkillShortagePage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Skill shortage"
-        description="Where Verified skills fall short of what employers ask for, biggest gaps first. Demand is each skill's weight from Module 1's job ads (20 Malaysian ads per role); supply is the students aiming at the role who are Verified in it."
+        description="The skills employers ask for that students aiming at each role haven't proven yet. Demand comes from 20 Malaysian job ads per role; only Verified skills count as supply."
       />
       <ShortageTables report={report} />
       <p className="flex items-start gap-2 text-sm text-muted-foreground">
         <InfoIcon className="mt-0.5 size-4 shrink-0" />
-        Shortage = weight × the share of the role&rsquo;s students not yet Verified. A role&rsquo;s skills add up to its gap: 100 means nobody is
-        Verified in anything it needs. Practised students are shown but not counted: only a mentor&rsquo;s rating (Verified) proves a skill.
+        Shortage = demand × the share of the role&rsquo;s students not yet Verified; a role&rsquo;s shortages add up to its gap (100% = nobody is
+        Verified in anything it needs). Practised students are on the way but not counted: only a mentor&rsquo;s rating proves a skill.
       </p>
     </div>
   );
