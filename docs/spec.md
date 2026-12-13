@@ -6,8 +6,8 @@ The approved proposal is the source of truth: `Workshop II/03 Deliverables/BITU3
 | User | App | Registers with |
 |---|---|---|
 | Student | mobile (Expo) | profile, skills, preferred role |
-| Company | web | company details + verification documents; posts opportunities / job vacancies |
-| Mentor | web | professional details, linked to a company; prepares micro-projects, rates students |
+| Company | web | company details + verification documents; posts opportunities / job vacancies; writes micro-project briefs and gives each to one of its mentors |
+| Mentor | web | professional details, linked to a company; runs the micro-projects their company gives them: accepts applicants, rates students |
 | University coordinator | web | maps courses to skills; reads reports |
 | Admin | web | verifies companies; manages roles, skills, weights, challenges |
 
