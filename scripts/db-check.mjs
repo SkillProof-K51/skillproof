@@ -381,6 +381,7 @@ const RESUBMISSION = "14141414-1414-4141-8141-141414141414";
 const NOT_YET_APPLICATION = "15151515-1515-4151-8151-151515151515";
 const NOT_YET_DELIVERABLE = "16161616-1616-4161-8161-161616161616";
 const WITHDRAWN_APPLICATION = "17171717-1717-4171-8171-171717171717";
+const COMPANY_PROJECT = "c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0";
 await signUp(AINA, "aina.m4@example.com", { full_name: "Aina Sofea", role: "student" });
 await db.query(`insert into public.student_skills (student_id, skill_id, status) values ($1, 'git', 'practised')`, [AINA]);
 await expect("a mentor creates a project draft", () =>
@@ -455,6 +456,20 @@ await expect("the company sees projects prepared by its own mentors", () => q(CO
 await expect("a company cannot see another company's projects", () => q(CO2, `select id from public.micro_projects`), "rows:1");
 await expect("the company can track applications to its mentors' projects", () => q(CO, `select id from public.applications`), "rows:1");
 await expect("a company cannot change its mentor's project", () => q(CO, `update public.micro_projects set status = 'closed' where id = $1`, [PROJECT]), "affected:0");
+// Company › New micro-project: the company writes a brief for one of its mentors and publishes it.
+// Rolled back afterwards, so the project counts below stay as they are.
+await db.exec("begin");
+await expect("the company creates a brief for its own mentor", () =>
+  q(CO, `insert into public.micro_projects (id, owner_id, title, summary, status) values ($1, $2, 'Company brief', 'Written by the company', 'draft') returning id`, [COMPANY_PROJECT, MENTOR]), "rows:1");
+await expect("the company adds the brief's required skill", () =>
+  q(CO, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'git')`, [COMPANY_PROJECT]), "affected:1");
+await expect("the company publishes its draft brief", () =>
+  q(CO, `update public.micro_projects set status = 'open' where id = $1`, [COMPANY_PROJECT]), "affected:1");
+await expect("once open, the company can't change the brief any more", () =>
+  q(CO, `update public.micro_projects set status = 'closed' where id = $1`, [COMPANY_PROJECT]), "affected:0");
+await db.exec("rollback");
+await expect("a company cannot write a brief for another company's mentor", () =>
+  q(CO, `insert into public.micro_projects (owner_id, title, summary, status) values ($1, 'Not our mentor', 'Another company''s mentor', 'draft')`, [MENTOR2]), "refused:42501");
 await expect("a company cannot decide an application", () => q(CO, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "affected:0");
 await expect("another mentor cannot see or update the application", () => q(MENTOR2, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "affected:0");
 await expect("a student cannot accept their own application", () => q(AINA, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "refused:23514");
