@@ -69,7 +69,7 @@ export default function ProgressScreen() {
                 <Text variant="small" color="secondary" align="center">
                   Verified counts in full, Practised counts half, and Not yet counts zero.
                 </Text>
-                <Button label="Explore challenges" icon="arrow-right" block onPress={() => router.navigate("/challenges")} />
+                <Button label="See my roadmap" icon="arrow-right" block onPress={() => router.push("/roadmap")} />
               </>
             )}
           </>
