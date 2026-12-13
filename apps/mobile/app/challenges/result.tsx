@@ -57,8 +57,8 @@ function ResultView({ result, fresh, onBack: backToChallenges }: { result: Chall
 
   const kind = KINDS[result.kind];
   const { progress, unlocked, feedback } = result;
-  // TODO (Module 4): open the project itself, not the Projects tab
-  const openProject = () => router.navigate("/projects");
+  // The challenge result already identifies the newly unlocked M4 project.
+  const openProject = () => router.navigate({ pathname: "/projects/[id]", params: { id: unlocked!.id } });
   // real data: answer it again · TEST MODE has nothing to answer
   const tryAgain = () =>
     isTestMode
