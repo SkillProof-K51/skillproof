@@ -1,4 +1,4 @@
-import { CaretRightIcon, ChartBarIcon, GitDiffIcon, TreeStructureIcon } from "@phosphor-icons/react/ssr";
+import { CaretRightIcon, ChartBarIcon, ChartLineUpIcon, GitDiffIcon, TreeStructureIcon } from "@phosphor-icons/react/ssr";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/coordinator/course-maps", icon: TreeStructureIcon, title: "Course maps", body: "Which skills each course teaches." },
   { href: "/reports/curriculum-gap", icon: GitDiffIcon, title: "Curriculum gap", body: "What employers want that courses don't teach yet." },
   { href: "/reports/skill-shortage", icon: ChartBarIcon, title: "Skill shortage", body: "Where students' verified skills fall short." },
+  { href: "/reports/practice", icon: ChartLineUpIcon, title: "Practice", body: "How students practise in the app's challenges." },
 ] as const;
 
 export default async function CoordinatorHomePage() {
@@ -19,7 +20,7 @@ export default async function CoordinatorHomePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={`Hi, ${account.fullName.split(" ")[0]}`} description="Map the faculty's courses to skills, then read the reports." />
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {LINKS.map(({ href, icon: Icon, title, body }) => (
           <Link key={href} href={href}>
             <Card className="h-full hover:bg-muted">

@@ -36,6 +36,17 @@ export type SkillSummary = {
   medianDays: number | null;
 };
 
+/** The whole report in four numbers, for the tiles above its tables. */
+export type PracticeTotals = {
+  students: number;
+  attempts: number;
+  /** 0–100, over every attempt */
+  passRate: number;
+  /** Student × skill pairs that reached Practised (or Verified), out of `pairs`. */
+  practised: number;
+  pairs: number;
+};
+
 /** Every student × skill row. RLS: an admin or a coordinator sees everyone. */
 export async function getPracticeReport(): Promise<PracticeRow[]> {
   if (isTestMode) return demoPracticeRows;
@@ -70,4 +81,17 @@ export function summariseBySkill(rows: PracticeRow[]): SkillSummary[] {
       };
     })
     .sort((a, b) => b.students - a.students || a.skill.localeCompare(b.skill));
+}
+
+/** The report's totals, from its rows — the one place they are summed up (rule 2). */
+export function practiceTotals(rows: PracticeRow[]): PracticeTotals {
+  const attempts = rows.reduce((t, r) => t + r.attempts, 0);
+  const passed = rows.reduce((t, r) => t + r.passed, 0);
+  return {
+    students: new Set(rows.map((r) => r.student_id)).size,
+    attempts,
+    passRate: attempts ? Math.round((100 * passed) / attempts) : 0,
+    practised: rows.filter((r) => r.status !== "not_yet").length,
+    pairs: rows.length,
+  };
 }
