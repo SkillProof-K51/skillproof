@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 
 import { demoChallenges, demoDetails, demoResults } from "./demo/challenges";
+import type { SkillStatus } from "./fitEngine";
 import { supabase } from "./supabase";
 import { isTestMode } from "./testMode";
 
@@ -45,14 +46,20 @@ export type Challenge = {
 /** A skill on its way to Practised: challenges passed so far, out of `of`. */
 export type SkillProgress = { skill: string; passed: number; of: number };
 
+/** A row of the Challenges tab's skill list: its progress and where it stands now. */
+export type SkillRow = SkillProgress & { status: SkillStatus };
+
 /** What the Challenges tab displays. Every score and count is computed by Module 3 — the screen only shows it. */
 export type ChallengesData = {
   /** Passes (at the pass mark) that make a skill Practised — the scorer's rule, shown in the hero. */
   passesToPractise: number;
   /** null = no challenge picked for today; the card is hidden. */
   today: TodaysChallenge | null;
-  /** Skills with passes still to go, closest to Practised first. */
-  inProgress: SkillProgress[];
+  /**
+   * Every skill with live challenges: the ones still to go first (closest to Practised first), then
+   * the ones already Practised or Verified, so a student sees what they finished stay on the list.
+   */
+  skills: SkillRow[];
   /** Everything else to practise, in Module 3's order: still to pass first, passed last. */
   challenges: Challenge[];
 };
@@ -103,6 +110,14 @@ export function toPractisedLabel(s: SkillProgress): string {
   return `${s.of - s.passed} more to Practised`;
 }
 
+/** The line under a skill in the Challenges tab's list. */
+export function skillRowLabel(s: SkillRow): string {
+  // the row's badge already says Practised / Verified; this line says how it got there
+  if (s.status === "verified") return "Rated by a mentor";
+  if (s.status === "practised") return `${s.of} challenges passed`;
+  return toPractisedLabel(s);
+}
+
 // ─── real data ────────────────────────────────────────────────────────────────────────────────
 
 type Row = {
@@ -125,7 +140,7 @@ type Board = {
   rows: Row[];
   best: Map<string, { score: number; passed: boolean }>;
   passes: Map<string, number>;
-  done: Set<string>; // skills already Practised or Verified
+  done: Map<string, Exclude<SkillStatus, "not_yet">>; // skills already Practised or Verified
 };
 
 const failed = (what: string, e: { message: string } | null) => {
@@ -167,7 +182,11 @@ async function loadBoard(): Promise<Board> {
     rows: (challenges.data ?? []) as unknown as Row[],
     best,
     passes: new Map(((passes.data ?? []) as { skill_id: string; passed: number }[]).map((p) => [p.skill_id, p.passed])),
-    done: new Set(((statuses.data ?? []) as { skill_id: string; status: string }[]).filter((s) => s.status !== "not_yet").map((s) => s.skill_id)),
+    done: new Map(
+      ((statuses.data ?? []) as { skill_id: string; status: SkillStatus }[])
+        .filter((s): s is { skill_id: string; status: Exclude<SkillStatus, "not_yet"> } => s.status !== "not_yet")
+        .map((s) => [s.skill_id, s.status]),
+    ),
   };
 }
 
@@ -175,12 +194,19 @@ const skillName = (r: Row) => r.skills?.name ?? r.skill_id;
 const progressOf = (b: Board, r: Row): SkillProgress => ({ skill: skillName(r), passed: Math.min(b.passes.get(r.skill_id) ?? 0, b.of), of: b.of });
 const asChallenge = (b: Board, r: Row): Challenge => ({ id: r.id, title: r.title, skill: skillName(r), kind: r.kind, minutes: r.minutes, best: b.best.get(r.id) });
 
-/** Skills still on their way to Practised, closest first; the next challenge comes from the first. */
+/**
+ * Skills still on their way to Practised, closest first, then the finished ones; the next
+ * challenge comes from the first skill still to go.
+ */
 function boardToData(b: Board): ChallengesData {
   const open = b.rows.filter((r) => !b.done.has(r.skill_id));
-  const skills = [...new Set(open.map((r) => r.skill_id))]
-    .map((id) => progressOf(b, open.find((r) => r.skill_id === id)!))
+  const skillsOf = (rows: Row[]) => [...new Set(rows.map((r) => r.skill_id))].map((id) => rows.find((r) => r.skill_id === id)!);
+  const skills = skillsOf(open)
+    .map((r) => progressOf(b, r))
     .sort((x, y) => y.passed - x.passed || x.skill.localeCompare(y.skill));
+  const finished: SkillRow[] = skillsOf(b.rows.filter((r) => b.done.has(r.skill_id)))
+    .map((r) => ({ ...progressOf(b, r), status: b.done.get(r.skill_id)! }))
+    .sort((x, y) => x.skill.localeCompare(y.skill));
   const rank = (r: Row) => skills.findIndex((s) => s.skill === skillName(r));
   const notPassed = open.filter((r) => !b.best.get(r.id)?.passed).sort((x, y) => rank(x) - rank(y));
   const next = notPassed[0];
@@ -189,7 +215,12 @@ function boardToData(b: Board): ChallengesData {
     : null;
   const rest = b.rows.filter((r) => r.id !== next?.id);
   const ordered = [...rest.filter((r) => !b.best.get(r.id)?.passed), ...rest.filter((r) => b.best.get(r.id)?.passed)];
-  return { passesToPractise: b.of, today, inProgress: skills, challenges: ordered.map((r) => asChallenge(b, r)) };
+  return {
+    passesToPractise: b.of,
+    today,
+    skills: [...skills.map((s): SkillRow => ({ ...s, status: "not_yet" })), ...finished],
+    challenges: ordered.map((r) => asChallenge(b, r)),
+  };
 }
 
 // The attempt just graded, so the Result screen shows it (with "now Practised") without a reload.

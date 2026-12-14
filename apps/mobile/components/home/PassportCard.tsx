@@ -5,7 +5,7 @@ import type { HomeData } from "../../lib/home";
 import { Card, Icon, IconBadge, StatusBadge, Text } from "../ui";
 
 type Props = {
-  passport: HomeData["passport"];
+  passport: NonNullable<HomeData["passport"]>;
   onPress: () => void;
 };
 

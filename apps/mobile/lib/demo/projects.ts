@@ -1,5 +1,6 @@
 import type { SkillStatus } from "../../components/ui/StatusBadge";
 import type { MicroProject } from "../home";
+import { fit } from "../fitEngine";
 import { demoHome } from "./home";
 
 const DETAILS: Record<string, { partner: string; summary: string; description: string; skillIds: string[]; duration: string; mentor: string; mentorInitials: string; mentorRole: string; deliverables: string[]; rubric: string[] }> = {
@@ -55,12 +56,10 @@ const skillNames: Record<string, string> = {
 };
 
 const readinessBySkill = new Map(demoHome.readiness.skills.map((skill) => [skill.name, skill.status]));
-// Static TEST MODE examples until Module 2 supplies its shared project-fit result for locked items.
-const FIT_FOR_LOCKED_DEMOS: Record<string, number> = { bookstore: 48, sales: 36 };
 
 export type ProjectSkill = { id: string; name: string; status: SkillStatus };
 export type Project = Omit<MicroProject, "fitPercent"> & {
-  fitPercent?: number;
+  fitPercent: number;
   partner?: string;
   summary: string;
   description: string;
@@ -81,8 +80,7 @@ export const demoProjects: Project[] = demoHome.microProjects.map((project) => {
     return { id, name, status };
   });
   const lockedBy = requiredSkills.find((skill) => skill.status === "not_yet")?.name;
-  const fitPercent = project.fitPercent ?? FIT_FOR_LOCKED_DEMOS[project.id];
-  if (fitPercent === undefined) throw new Error(`Missing TEST MODE fit example for ${project.id}.`);
+  const fitPercent = fit(detail.skillIds, new Map(requiredSkills.map(({ id, status }) => [id, status])));
 
   return {
     ...project,

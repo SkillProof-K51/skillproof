@@ -14,6 +14,8 @@ import { AiUnavailable, geminiJudge, gradeAnswer } from "../supabase/functions/_
 import { explainPrompt } from "../supabase/functions/_shared/grade/explain.mts";
 import { proveChallenge } from "../supabase/functions/_shared/grade/prove.mts";
 import { shortageReport } from "../apps/web/src/lib/shortage.ts";
+import { fit } from "../apps/mobile/lib/fitEngine.ts";
+import { parseProgrammeForm, programmeRefusal } from "../apps/web/src/lib/programme-form.ts";
 import { parseRoleForm, roleRefusal } from "../apps/web/src/lib/role-form.ts";
 import { checkWeights, scaleTo100 } from "../apps/web/src/lib/role-weights.ts";
 import { firstBlockingTable, parseSkillForm, roadmapRefusal, skillBlockers, skillIdFromName, skillRefusal } from "../apps/web/src/lib/skill-form.ts";
@@ -147,7 +149,7 @@ const WANT = {
   "authenticated:INSERT": ["course_skills(course_code,skill_id)", "courses(code,name)", "job_role_skills", "job_roles", "programmes", "skills"],
   "authenticated:UPDATE": [
     "companies(document_path,join_code,name,ssm_no,website)", "coordinators(faculty)", "courses(code,name)", "job_role_skills", "job_roles",
-    "mentors(job_title)", "profiles(full_name,role,status)", "programmes", "skills", "student_profiles(aim,job_role_id,programme_id,year)",
+    "mentors(job_title)", "profiles(full_name,role,status)", "programmes", "skills", "student_profiles(aim,job_role_id,programme_id,used_skill_ids,year)",
   ],
   "authenticated:DELETE": ["course_skills", "courses", "job_role_skills", "job_roles", "mentors", "programmes", "skills"],
 };
@@ -184,7 +186,7 @@ const signUp = (id, email, meta) =>
   db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3::jsonb)`, [id, email, JSON.stringify(meta)]);
 
 await expect("Aina signs up as a student with her onboarding answers", () =>
-  signUp(AINA, "aina@example.com", { full_name: "Aina Sofea", role: "student", job_role_id: "web", programme_id: "software", year: 2, used_skill_ids: ["javascript", "git", "cobol"], aim: "internship" }), "affected:1");
+  signUp(AINA, "aina@example.com", { full_name: "Aina Sofea", role: "student", job_role_id: "web", programme_id: "bits", year: 2, used_skill_ids: ["javascript", "git", "cobol"], aim: "internship" }), "affected:1");
 await expect("her profile: student, active, her name", async () => {
   const r = await db.query(`select role, status, full_name from public.profiles where id = $1`, [AINA]);
   const p = r.rows[0];
@@ -194,7 +196,7 @@ await expect("her profile: student, active, her name", async () => {
 await expect("her student profile: web, software, year 2, aim internship, unknown skill 'cobol' dropped", async () => {
   const r = await db.query(`select job_role_id, programme_id, year, used_skill_ids, aim from public.student_profiles where id = $1`, [AINA]);
   const s = r.rows[0];
-  if (s?.job_role_id !== "web" || s.programme_id !== "software" || s.year !== 2 || s.used_skill_ids.join() !== "git,javascript" || s.aim !== "internship") throw new Error(JSON.stringify(s));
+  if (s?.job_role_id !== "web" || s.programme_id !== "bits" || s.year !== 2 || s.used_skill_ids.join() !== "git,javascript" || s.aim !== "internship") throw new Error(JSON.stringify(s));
   return r;
 }, "ok");
 await expect("Hariz signs up with no metadata → student, name from the email, empty answers", async () => {
@@ -250,7 +252,7 @@ await expect("a visitor reads the 4 roles (onboarding, before sign-up)", () => q
 await expect("a visitor reads the web roadmap: 6 skills", () => q(null, `select skill_id from public.job_role_skills where job_role_id = 'web'`), "rows:6");
 await expect("the catalogue has the 15 skills (10 + 5 from the job ads)", () => q(null, `select id from public.skills`), "rows:15");
 await expect("the web roadmap comes from the job ads: PHP and REST APIs are on it", () => q(null, `select skill_id from public.job_role_skills where job_role_id = 'web' and skill_id in ('php', 'rest_api')`), "rows:2");
-await expect("a visitor reads the 5 programmes", () => q(null, `select id from public.programmes`), "rows:5");
+await expect("a visitor reads the faculty's 6 programmes", () => q(null, `select id from public.programmes`), "rows:6");
 await expect("each seeded role's weights sum to 100", async () => {
   const r = await db.query(`select job_role_id, sum(weight)::int as total from public.job_role_skills group by 1 having sum(weight) <> 100`);
   if (r.rows.length) throw new Error(JSON.stringify(r.rows));
@@ -274,8 +276,16 @@ await expect("an unapproved company is no admin", async () => {
 console.log("\nstudent_profiles:");
 await expect("Aina reads only her own", () => q(AINA, `select id from public.student_profiles`), "rows:1");
 await expect("Aina changes her target role", () => q(AINA, `update public.student_profiles set job_role_id = 'data' where id = $1`, [AINA]), "affected:1");
+await expect("Hariz cannot change Aina's target role", () => q(HARIZ, `update public.student_profiles set job_role_id = 'web' where id = $1`, [AINA]), "affected:0");
+await expect("Aina cannot select a role missing from the catalogue", () => q(AINA, `update public.student_profiles set job_role_id = 'ghost' where id = $1`, [AINA]), "refused:23503");
 await expect("Aina cannot change Hariz's", () => q(AINA, `update public.student_profiles set year = 4 where id = $1`, [HARIZ]), "affected:0");
-await expect("Aina cannot rewrite the skills she said she'd used", () => q(AINA, `update public.student_profiles set used_skill_ids = '{react}' where id = $1`, [AINA]), "refused:42501");
+await expect("Aina changes her own programme and year together", () => q(AINA, `update public.student_profiles set programme_id = 'bitc', year = 3 where id = $1`, [AINA]), "affected:1");
+await expect("Aina cannot save a year outside the allowed range", () => q(AINA, `update public.student_profiles set year = 5 where id = $1`, [AINA]), "refused:23514");
+await expect("Aina can edit her own used skills", () => q(AINA, `update public.student_profiles set used_skill_ids = '{react,git}' where id = $1`, [AINA]), "affected:1");
+await expect("Hariz cannot edit Aina's used skills", () => q(HARIZ, `update public.student_profiles set used_skill_ids = '{react}' where id = $1`, [AINA]), "affected:0");
+await expect("Used skills reject an unknown ID", () => q(AINA, `update public.student_profiles set used_skill_ids = '{react,cobol}' where id = $1`, [AINA]), "refused:23514");
+await expect("Used skills reject duplicates", () => q(AINA, `update public.student_profiles set used_skill_ids = '{react,react}' where id = $1`, [AINA]), "refused:23514");
+await expect("Aina can clear her own used skills", () => q(AINA, `update public.student_profiles set used_skill_ids = '{}' where id = $1`, [AINA]), "affected:1");
 await expect("Aina sets her career aim", () => q(AINA, `update public.student_profiles set aim = 'freelance' where id = $1`, [AINA]), "affected:1");
 await expect("Aina cannot set Hariz's career aim", () => q(AINA, `update public.student_profiles set aim = 'freelance' where id = $1`, [HARIZ]), "affected:0");
 await expect("an aim outside the three choices is refused", () => q(AINA, `update public.student_profiles set aim = 'astronaut' where id = $1`, [AINA]), "refused:23514");
@@ -373,6 +383,7 @@ const RESUBMISSION = "14141414-1414-4141-8141-141414141414";
 const NOT_YET_APPLICATION = "15151515-1515-4151-8151-151515151515";
 const NOT_YET_DELIVERABLE = "16161616-1616-4161-8161-161616161616";
 const WITHDRAWN_APPLICATION = "17171717-1717-4171-8171-171717171717";
+const COMPANY_PROJECT = "c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0";
 await signUp(AINA, "aina.m4@example.com", { full_name: "Aina Sofea", role: "student" });
 await db.query(`insert into public.student_skills (student_id, skill_id, status) values ($1, 'git', 'practised')`, [AINA]);
 await expect("a mentor creates a project draft", () =>
@@ -400,6 +411,24 @@ await q(MENTOR2, `update public.micro_projects set status = 'open' where id = $1
 await expect("a mentor cannot open a project with no required skills", () => q(MENTOR, `update public.micro_projects set status = 'open' where id = $1`, [DRAFT_PROJECT]), "refused:23514");
 await expect("an open project cannot lose its last required skill", () => q(MENTOR, `delete from public.micro_project_skills where project_id = $1`, [LOCKED_PROJECT]), "refused:23514");
 await expect("a student sees open projects only", () => q(AINA, `select id from public.micro_projects`), "rows:3");
+console.log("\nModule 2 saved matches and Fit:");
+const saveMatch = (actor, owner, project) => q(actor,
+  `insert into public.saved_matches (owner_id, project_id) values ($1, $2) on conflict do nothing`, [owner, project]);
+await expect("Aina saves an open project", () => saveMatch(AINA, AINA, PROJECT), "affected:1");
+await expect("Retrying save does not duplicate a match", () => saveMatch(AINA, AINA, PROJECT), "affected:0");
+await expect("Hariz can save the same project for himself", () => saveMatch(HARIZ, HARIZ, PROJECT), "affected:1");
+await expect("Hariz cannot save a project for Aina", () => saveMatch(HARIZ, AINA, OTHER_PROJECT), "refused:42501");
+await expect("A draft project cannot be saved", () => saveMatch(AINA, AINA, DRAFT_PROJECT), "refused:42501");
+await expect("Hariz only sees his own saved match", () => q(HARIZ, `select owner_id from public.saved_matches`), "rows:1");
+await expect("Hariz cannot remove Aina's save", () => q(HARIZ, `delete from public.saved_matches where owner_id = $1`, [AINA]), "affected:0");
+await expect("Visitors cannot read saved matches", () => q(null, `select project_id from public.saved_matches`), "refused:42501");
+await expect("Aina can remove her saved match", () => q(AINA, `delete from public.saved_matches where project_id = $1`, [PROJECT]), "affected:1");
+await expect("Aina removing her match leaves Hariz's matching project saved", () => q(HARIZ, `select project_id from public.saved_matches where project_id = $1`, [PROJECT]), "rows:1");
+const statusesForFit = new Map([["git", "verified"], ["react", "practised"], ["php", "verified"]]);
+await expect("Fit weights project skills equally, ignores unrelated status and counts missing as zero", () => {
+  if (fit(["git", "react", "sql"], statusesForFit) !== 50 || fit([], statusesForFit) !== 0 ||
+      fit(["git", "git", "sql"], statusesForFit) !== 50) throw new Error("unexpected Fit result");
+}, "ok");
 await expect("a student reads an open project's skills", () => q(AINA, `select skill_id from public.micro_project_skills where project_id = $1`, [LOCKED_PROJECT]), "rows:1");
 await expect("the mentor manages their own projects only", () => q(MENTOR, `select id from public.micro_projects`), "rows:3");
 await expect("another mentor cannot see the first mentor's projects", () => q(MENTOR2, `select id from public.micro_projects where id = $1`, [PROJECT]), "rows:0");
@@ -429,6 +458,20 @@ await expect("the company sees projects prepared by its own mentors", () => q(CO
 await expect("a company cannot see another company's projects", () => q(CO2, `select id from public.micro_projects`), "rows:1");
 await expect("the company can track applications to its mentors' projects", () => q(CO, `select id from public.applications`), "rows:1");
 await expect("a company cannot change its mentor's project", () => q(CO, `update public.micro_projects set status = 'closed' where id = $1`, [PROJECT]), "affected:0");
+// Company › New micro-project: the company writes a brief for one of its mentors and publishes it.
+// Rolled back afterwards, so the project counts below stay as they are.
+await db.exec("begin");
+await expect("the company creates a brief for its own mentor", () =>
+  q(CO, `insert into public.micro_projects (id, owner_id, title, summary, status) values ($1, $2, 'Company brief', 'Written by the company', 'draft') returning id`, [COMPANY_PROJECT, MENTOR]), "rows:1");
+await expect("the company adds the brief's required skill", () =>
+  q(CO, `insert into public.micro_project_skills (project_id, skill_id) values ($1, 'git')`, [COMPANY_PROJECT]), "affected:1");
+await expect("the company publishes its draft brief", () =>
+  q(CO, `update public.micro_projects set status = 'open' where id = $1`, [COMPANY_PROJECT]), "affected:1");
+await expect("once open, the company can't change the brief any more", () =>
+  q(CO, `update public.micro_projects set status = 'closed' where id = $1`, [COMPANY_PROJECT]), "affected:0");
+await db.exec("rollback");
+await expect("a company cannot write a brief for another company's mentor", () =>
+  q(CO, `insert into public.micro_projects (owner_id, title, summary, status) values ($1, 'Not our mentor', 'Another company''s mentor', 'draft')`, [MENTOR2]), "refused:42501");
 await expect("a company cannot decide an application", () => q(CO, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "affected:0");
 await expect("another mentor cannot see or update the application", () => q(MENTOR2, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "affected:0");
 await expect("a student cannot accept their own application", () => q(AINA, `update public.applications set status = 'accepted' where id = $1`, [APPLICATION]), "refused:23514");
@@ -1442,6 +1485,49 @@ await must("curriculum gap edge cases: no courses → 100% gap; all covered → 
     partialTotal.roles[0].coveredPercent === 75 && partialTotal.roles[0].gapPercent === 25 && partialTotal.roles[0].gapWeight === 20
   );
 });
+
+console.log("\nShared core portal (programmes):");
+// The Programmes page (issue #27): the form's rules and the delete rule live in
+// apps/web/src/lib/programme-form.ts, loaded here, and are tried against the real table.
+await must("the programme form takes the faculty's code in any case and keeps it in lower case", async () =>
+  same(parseProgrammeForm({ id: " BITS ", name: " Software Development " }, true), { ok: true, programme: { id: "bits", name: "Software Development" } }) &&
+  parseProgrammeForm({ id: "b", name: "X" }, true).errors?.id &&
+  parseProgrammeForm({ id: "bit-s", name: "X" }, true).errors?.id &&
+  parseProgrammeForm({ id: "", name: "X" }, false).ok === true &&
+  parseProgrammeForm({ id: "ab", name: " " }, true).errors?.name &&
+  parseProgrammeForm({ id: "ab", name: "x".repeat(80) }, true).ok === true &&
+  parseProgrammeForm({ id: "ab", name: "x".repeat(81) }, true).errors?.name);
+await must("every seeded programme passes its own form", async () => {
+  const r = await db.query(`select id, name from public.programmes`);
+  return r.rows.length === 6 && r.rows.every((p) => parseProgrammeForm(p, true).ok);
+});
+await expect("the table refuses what the form refuses: a code in capitals", () => q(ADMIN, `insert into public.programmes (id, name) values ('BITX', 'X')`), "refused:23514");
+await expect("… a name over 80 characters", () => q(ADMIN, `insert into public.programmes (id, name) values ('bitx', '${"x".repeat(81)}')`), "refused:23514");
+await expect("… an empty name", () => q(ADMIN, `insert into public.programmes (id, name) values ('bitx', '')`), "refused:23514");
+await expect("the admin adds a programme at the form's limit (an 80-character name)", () => rolledBack(() => q(ADMIN, `insert into public.programmes (id, name) values ('bitx', '${"x".repeat(80)}')`)), "affected:1");
+await expect("the admin renames a programme", () => rolledBack(() => q(ADMIN, `update public.programmes set name = 'Software Engineering' where id = 'bits'`)), "affected:1");
+await must("a taken name or code says which, by the constraint's name (the action reads it)", async () => {
+  const name = await dbError(`insert into public.programmes (id, name) values ('bitx', 'Software Development')`);
+  const id = await dbError(`insert into public.programmes (id, name) values ('bits', 'Other')`);
+  return name?.code === "23505" && /programmes_name_key/.test(name.message) && id?.code === "23505" && !/programmes_name_key/.test(id.message);
+});
+await expect("a student can't add a programme", () => q(HARIZ, `insert into public.programmes (id, name) values ('bitx', 'X')`), "refused:42501");
+await expect("a student can't rename one", () => q(HARIZ, `update public.programmes set name = 'X' where id = 'bits'`), "affected:0");
+await expect("a student can't delete one", () => q(HARIZ, `delete from public.programmes where id = 'bita'`), "affected:0");
+await expect("a visitor can't add one", () => q(null, `insert into public.programmes (id, name) values ('bitx', 'X')`), "refused:42501");
+await must("the database alone would empty a student's programme on delete, so the portal keeps a programme a student is on", () =>
+  rolledBack(async () => {
+    const student = "abababab-abab-4bab-8bab-abababababab"; // signed up here, gone with the rollback
+    await signUp(student, "on-bits@example.com", { full_name: "Sara Contoh", role: "student", job_role_id: "web", programme_id: "bits", year: 1 });
+    const before = await db.query(`select programme_id from public.student_profiles where id = $1`, [student]);
+    const gone = await q(ADMIN, `delete from public.programmes where id = 'bits'`);
+    const after = await db.query(`select programme_id from public.student_profiles where id = $1`, [student]);
+    return before.rows[0].programme_id === "bits" && gone.affectedRows === 1 && after.rows[0].programme_id === null &&
+      programmeRefusal(0) === null && programmeRefusal(-1) === null &&
+      programmeRefusal(1) === "This programme can’t be deleted: 1 student is on it, and their profile would be left with no programme. It can go once no student is on it." &&
+      programmeRefusal(2).includes("2 students are on it");
+  }));
+await expect("the admin deletes a programme no student is on", () => rolledBack(() => q(ADMIN, `delete from public.programmes where id = 'bita'`)), "affected:1");
 
 console.log(failures ? `\n✗ ${failures} check(s) failed` : "\n✓ all checks passed");
 process.exit(failures ? 1 : 0);

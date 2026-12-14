@@ -1,13 +1,14 @@
 import type { OnboardingOptions, WarmUp } from "../onboarding";
 
-// Demo programmes (TEST MODE): the same placeholders as supabase/seed.sql, until the faculty's
-// real list replaces both.
+// Demo programmes (TEST MODE): the same six as supabase/seed.sql, the faculty's list, by name as
+// the app reads them.
 export const demoProgrammes: OnboardingOptions["programmes"] = [
-  { id: "software", label: "Software Development" },
-  { id: "networking", label: "Computer Networking" },
-  { id: "security", label: "Computer Security" },
-  { id: "media", label: "Interactive Media" },
-  { id: "ai", label: "Artificial Intelligence" },
+  { id: "bita", label: "Cloud Computing and Application" },
+  { id: "bitc", label: "Computer Networking" },
+  { id: "bitd", label: "Database Management" },
+  { id: "bite", label: "Game Technology" },
+  { id: "bitm", label: "Interactive Media" },
+  { id: "bits", label: "Software Development" },
 ];
 
 // One short warm-up per role, keyed by role id; `answer` is the 0-based line with the bug.
