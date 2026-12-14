@@ -82,7 +82,7 @@ export function CurriculumGapTables({ report }: { report: CurriculumGapReport })
                 `gap — all ${r.skillsCount} roadmap skills are covered by mapped courses.`
               ) : (
                 <>
-                  of job-ad demand is not taught by mapped courses. {r.coveredCount} of {r.skillsCount} skills covered ({r.coveredPercent}%); biggest gap: {r.skills[0]?.skill} ({r.skills[0]?.weight}).
+                  of job-ad demand is not taught by mapped courses. {r.coveredCount} of {r.skillsCount} skills covered · {r.coveredPercent}% of the role’s weight; biggest gap: {r.skills[0]?.skill} ({r.skills[0]?.weight}).
                 </>
               )}
             </CardContent>
