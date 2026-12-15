@@ -1,10 +1,16 @@
-"use client";
-
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Meter } from "@/components/ui/meter";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { CurriculumGapReport, GapSkillRow } from "@/lib/curriculum-gap";
+import type { CurriculumGapReport, GapSkillRow, RoleGap } from "@/lib/curriculum-gap";
+
+/** The card's one line under the bar: how many roadmap skills a mapped course teaches, and the biggest gap. */
+function roleLine(r: RoleGap): string {
+  if (r.totalWeight === 0) return "No roadmap skills set for this role yet.";
+  if (r.missingCount === 0) return `All ${r.skillsCount} skills taught by a mapped course`;
+  return `${r.coveredCount} of ${r.skillsCount} skills taught · biggest gap: ${r.skills[0]?.skill ?? "—"}`;
+}
 
 function GapTable({ rows, empty }: { rows: GapSkillRow[]; empty: string }) {
   return (
@@ -73,18 +79,14 @@ export function CurriculumGapTables({ report }: { report: CurriculumGapReport })
           <Card key={r.roleId} size="sm">
             <CardHeader>
               <CardDescription>{r.role}</CardDescription>
-              <CardTitle className="text-2xl tabular-nums">{r.totalWeight ? `${r.gapPercent}%` : "—"}</CardTitle>
+              <CardTitle className="flex items-baseline gap-2">
+                <span className="text-2xl tabular-nums">{r.totalWeight ? `${r.gapPercent}%` : "—"}</span>
+                {r.totalWeight ? <span className="text-sm font-normal text-muted-foreground">of demand not taught</span> : null}
+              </CardTitle>
             </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              {r.totalWeight === 0 ? (
-                "No roadmap skills set for this role yet."
-              ) : r.missingCount === 0 ? (
-                `gap — all ${r.skillsCount} roadmap skills are covered by mapped courses.`
-              ) : (
-                <>
-                  of job-ad demand is not taught by mapped courses. {r.coveredCount} of {r.skillsCount} skills covered · {r.coveredPercent}% of the role’s weight; biggest gap: {r.skills[0]?.skill} ({r.skills[0]?.weight}).
-                </>
-              )}
+            <CardContent className="flex flex-col gap-2">
+              {r.totalWeight ? <Meter value={r.gapPercent} label={`${r.role}: ${r.gapPercent}% of job-ad demand not taught by a mapped course`} /> : null}
+              <p className="text-xs text-muted-foreground">{roleLine(r)}</p>
             </CardContent>
           </Card>
         ))}

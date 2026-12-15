@@ -31,6 +31,7 @@ export function navFor(role: Role): NavGroup[] {
           items: [
             { href: "/admin/skills", label: "Skills", icon: "skills", module: "M1" },
             { href: "/admin/roles", label: "Roles & weights", icon: "roles", module: "M1" },
+            { href: "/coordinator/course-maps", label: "Course maps", icon: "courses", module: "M1" },
             { href: "/admin/programmes", label: "Programmes", icon: "programmes" },
           ],
         },

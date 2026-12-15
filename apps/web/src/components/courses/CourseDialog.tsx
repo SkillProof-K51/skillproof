@@ -82,7 +82,10 @@ export function CourseDialog({ course }: Props) {
             <Input
               id={`${fieldId}-code`}
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                setCode(e.target.value.toUpperCase());
+                setErrors((e) => ({ ...e, code: undefined }));
+              }}
               placeholder="BITM2113"
               autoComplete="off"
               className="font-mono"
@@ -101,7 +104,10 @@ export function CourseDialog({ course }: Props) {
             <Input
               id={`${fieldId}-name`}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setErrors((e) => ({ ...e, name: undefined }));
+              }}
               placeholder="Web Application Development"
               autoComplete="off"
               aria-invalid={errors.name ? true : undefined}
