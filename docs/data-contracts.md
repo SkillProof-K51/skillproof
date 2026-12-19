@@ -68,6 +68,14 @@ catalogue is `supabase/seed.sql`. Changing a table here = a new migration in a P
 - **Mobile reads** go in `lib/<area>.ts`: TEST MODE first (`isTestMode` → demo data), else `supabase().from(…)`. Screens load them with `useLoad(getSomething)` (`lib/useLoad.ts`), which gives `data`, `error` and `reload`; examples: `getTargetRoles()` in `lib/auth.ts`, the onboarding screen.
 - **Test your table**: add your two-account checks to `scripts/db-check.mjs` (copy a block there) and run `pnpm db:check`. It runs every migration on a throwaway Postgres on your laptop, then the checks, with no Supabase account. CI runs it on every PR.
 
+## M2 AI suggestions
+
+The student app invokes the Supabase Edge Function `m2-suggestions` with its current session. Send `{ kind: "roadmap" }` or `{ kind: "match", projectId }`. The function authenticates an active student and reads the student's own role, aim and statuses, the role's skill weights, and the requirements for a visible open project using the student's JWT and the existing RLS policies. There are no new tables, writes or migrations.
+
+The roadmap returns `{ source: "gemini", role, steps }` with up to three unfinished skills that have curated free resources. Each step has `id`, `name`, `status`, `why` and `resource: { title, url }`. Match returns `{ source: "gemini", sentences }` with two sentences grounded in project skill evidence. Gemini receives only the skill facts needed for each suggestion, plus role and aim for the roadmap. Readiness and Fit remain fit-engine results.
+
+To enable live AI, deploy `supabase functions deploy m2-suggestions` and configure the server-side `GEMINI_API_KEY` secret. The shared Gemini client uses its existing Flash and Flash-Lite model aliases. TEST MODE uses labelled fixtures without calling the function. Run `node --test scripts/m2-suggestions.test.mjs` for the AI response checks.
+
 ## Run the app on real data
 
 Real data needs `EXPO_PUBLIC_TEST_MODE=0` and the Supabase URL + publishable key in `apps/mobile/.env` (Azim shares them; they're safe in the app, rule 5). Sign up through onboarding with any email. TEST MODE stays the default for building screens on demo data.
