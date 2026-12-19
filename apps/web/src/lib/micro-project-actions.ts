@@ -20,7 +20,12 @@ export type CompanyMicroProjectInput = {
   publish: boolean;
 };
 
-function normalizeCompanyMicroProject(input: CompanyMicroProjectInput) {
+type NormalizedMicroProject = {
+  title: string; description: string; summary: string; skills: string[]; deliverables: string[]; rubric: string[];
+};
+
+/** Checks a company's brief once for create and update; returns the error to show, or the trimmed values. */
+function normalizeCompanyMicroProject(input: CompanyMicroProjectInput): { error: string } | { data: NormalizedMicroProject } {
   const title = input.title.trim();
   const description = input.description.trim();
   const skills = [...new Set(input.requiredSkillIds)];
