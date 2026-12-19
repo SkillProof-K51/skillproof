@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { MentorDeliverable } from "@/lib/micro-projects";
+
+import { AiFirstReview } from "./AiFirstReview";
 import { submitMicroProjectRating } from "@/lib/micro-project-actions";
 
 export function MentorRateHandIn({ item, testMode }: { item: MentorDeliverable; testMode: boolean }) {
@@ -30,7 +31,7 @@ export function MentorRateHandIn({ item, testMode }: { item: MentorDeliverable; 
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
         <Card><CardContent className="flex flex-col gap-3 pt-5"><div className="flex items-center justify-between"><h2 className="text-sm font-medium">The work</h2><Button nativeButton={false} variant="outline" size="sm" render={<a href={item.link} target="_blank" rel="noreferrer" />}>Open the site ↗</Button></div><p className="break-all font-mono text-xs text-muted-foreground">{item.link.replace(/^https?:\/\//, "")}</p><p className="text-xs text-muted-foreground">Reflection · {item.reflection.trim().split(/\s+/).length} words</p><p className="whitespace-pre-wrap text-sm">{item.reflection}</p></CardContent></Card>
-        {testMode ? <Card><CardContent className="flex flex-col gap-3 pt-5"><div className="flex items-center justify-between"><div><h2 className="text-sm font-medium">✧ AI first review</h2><p className="mt-1 text-xs text-muted-foreground">A suggestion against your rubric. You decide the rating.</p></div><Badge variant="outline">4 of 5 met · demo suggestion</Badge></div><div className="flex flex-col gap-2">{item.rubric.map((line, index) => <div key={line} className="flex gap-2 text-sm"><span className="text-status-verified-fg">{index < 4 ? "●" : "×"}</span><span>{line}{index === 4 ? <span className="block text-xs text-muted-foreground">Doesn’t say what they would change about the photos, or why.</span> : null}</span></div>)}</div><p className="text-xs text-muted-foreground">TEST MODE: this is sample AI feedback, not a real review.</p></CardContent></Card> : null}
+        <AiFirstReview item={item} testMode={testMode} />
       </div>
       <Card><CardContent className="flex flex-col gap-4 pt-5"><div><h2 className="text-sm font-medium">Your rating</h2><p className="mt-1 text-xs text-muted-foreground">Each line out of 5. An overall 3 or more verifies the required skills.</p></div>
         <div className="flex flex-col gap-3">{item.rubric.map((line, index) => <div key={line} className="flex items-center justify-between gap-3"><Label className="text-xs">{line}</Label><div className="flex shrink-0 gap-1">{[1, 2, 3, 4, 5].map((value) => <Button key={value} type="button" variant={scores[index] === value ? "default" : "outline"} size="icon-sm" aria-label={`${line}: ${value}`} onClick={() => setScores((current) => current.map((score, position) => position === index ? value : score))}>{value}</Button>)}</div></div>)}</div>
