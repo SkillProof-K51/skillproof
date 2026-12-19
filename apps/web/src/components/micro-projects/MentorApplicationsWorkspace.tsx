@@ -36,7 +36,7 @@ export function MentorApplicationsWorkspace({ applications, deliverables }: { ap
         <TableCell className="font-medium">{item.studentName}</TableCell><TableCell>{item.projectTitle}</TableCell>
         <TableCell>{new Date(item.handedInAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</TableCell>
         <TableCell>{rated ? <Badge variant={item.rating && item.rating.score >= 3 ? "success" : "warning"}>{item.rating?.score.toFixed(1)} / 5</Badge> : <Badge variant="warning">To rate</Badge>}</TableCell>
-        <TableCell className="text-right"><Button size="sm" variant={rated ? "outline" : "default"} render={<a href={`/mentor/ratings/${item.id}`} />}>{rated ? "View rating" : "Rate hand-in"}</Button></TableCell>
+        <TableCell className="text-right"><Button size="sm" variant={rated ? "outline" : "default"} nativeButton={false} render={<a href={`/mentor/ratings/${item.id}`} />}>{rated ? "View rating" : "Rate hand-in"}</Button></TableCell>
       </TableRow>)}
       {!items.length ? <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">Nothing here yet.</TableCell></TableRow> : null}
     </TableBody></Table></Card>
